@@ -1,0 +1,2386 @@
+<!DOCTYPE html>
+<html lang="es-AR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>MelaminaStudio SGO - Diseñador 3D y Cotizador</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Inter -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <!-- Three.js & OrbitControls -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #f8fafc;
+            color: #0f172a;
+        }
+        /* Custom scrollbar */
+        ::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #f1f5f9;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #cbd5e1;
+            border-radius: 9999px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #94a3b8;
+        }
+        /* Range input styling */
+        input[type=range] {
+            accent-color: #d97706;
+        }
+        #canvas-container canvas {
+            display: block;
+            width: 100% !important;
+            height: 100% !important;
+            outline: none;
+        }
+
+        /* Estilos exclusivos de impresión A4 */
+        @media print {
+            @page {
+                size: A4 portrait;
+                margin: 10mm;
+            }
+            body.printing-active > *:not(#print-modal) {
+                display: none !important;
+            }
+            body.printing-active #print-modal {
+                position: static !important;
+                display: block !important;
+                background: white !important;
+                padding: 0 !important;
+                overflow: visible !important;
+            }
+            #print-modal-backdrop {
+                display: none !important;
+            }
+            #print-sheet-wrapper {
+                box-shadow: none !important;
+                border: none !important;
+                max-width: 100% !important;
+                max-height: none !important;
+                overflow: visible !important;
+            }
+            #print-toolbar {
+                display: none !important;
+            }
+            #print-body {
+                overflow: visible !important;
+                padding: 0 !important;
+            }
+            .print-break-avoid {
+                break-inside: avoid;
+                page-break-inside: avoid;
+            }
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col overflow-x-hidden">
+
+    <!-- Navbar Superior -->
+    <header class="bg-slate-900 text-white shadow-md sticky top-0 z-30">
+        <div class="max-w-7xl mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+            <div class="flex items-center gap-3">
+                <div class="bg-amber-500 text-slate-900 p-2 rounded-xl shadow-inner">
+                    <i data-lucide="box" class="w-6 h-6"></i>
+                </div>
+                <div>
+                    <div class="flex items-center gap-2">
+                        <h1 class="font-bold text-lg tracking-tight">MelaminaStudio <span class="text-amber-400">SGO</span></h1>
+                        <span class="text-[11px] bg-slate-800 text-amber-300 border border-amber-500/30 px-2 py-0.5 rounded-full font-medium">Santiago del Estero</span>
+                    </div>
+                    <p class="text-xs text-slate-400 hidden sm:block">Modelador Paramétrico 3D, Despiece y Cotizador Local</p>
+                </div>
+            </div>
+
+            <!-- Resumen Rápido y Acciones en Header -->
+            <div class="flex items-center gap-2 sm:gap-3">
+                <button onclick="toggleStandardsModal(true)" class="bg-slate-800 hover:bg-slate-700 text-amber-300 border border-amber-500/40 text-xs font-semibold px-3 py-2 rounded-xl flex items-center gap-1.5 transition">
+                    <i data-lucide="book-open" class="w-4 h-4"></i>
+                    <span class="hidden xl:inline">Guía Medidas Estándar</span>
+                    <span class="xl:hidden">Medidas</span>
+                </button>
+                <button onclick="openPrintModal()" class="bg-amber-500 hover:bg-amber-400 active:scale-95 text-slate-900 text-xs sm:text-sm font-bold px-3 py-2 rounded-xl flex items-center gap-1.5 shadow-sm transition">
+                    <i data-lucide="printer" class="w-4 h-4"></i>
+                    <span class="hidden sm:inline">Imprimir / PDF</span>
+                    <span class="sm:hidden">PDF</span>
+                </button>
+                <div class="text-right hidden md:block">
+                    <span class="text-[11px] uppercase tracking-wider text-slate-400 block">Costo Materiales + Corte</span>
+                    <span id="header-cost" class="font-bold text-base text-emerald-400">$ 0</span>
+                </div>
+                <button onclick="copyWhatsAppOrder()" class="bg-emerald-600 hover:bg-emerald-500 active:scale-95 transition text-white text-xs sm:text-sm font-semibold px-3.5 py-2 rounded-xl flex items-center gap-1.5 shadow-sm">
+                    <i data-lucide="share-2" class="w-4 h-4"></i>
+                    <span class="hidden sm:inline">WhatsApp</span>
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- Modal Guía de Medidas Estándar de Carpintería -->
+    <div id="standards-modal" class="fixed inset-0 z-50 hidden bg-slate-900/70 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="bg-white rounded-2xl shadow-2xl border border-slate-200 max-w-3xl w-full max-h-[88vh] flex flex-col overflow-hidden">
+            <div class="bg-slate-900 text-white px-5 py-4 flex items-center justify-between">
+                <div class="flex items-center gap-2.5">
+                    <i data-lucide="ruler" class="w-5 h-5 text-amber-400"></i>
+                    <div>
+                        <h3 class="font-bold text-base">Guía de Medidas Estándar de Carpintería (Argentina)</h3>
+                        <p class="text-xs text-slate-400">Referencias ergonómicas y constructivas habituales para cotizar y fabricar</p>
+                    </div>
+                </div>
+                <button onclick="toggleStandardsModal(false)" class="text-slate-400 hover:text-white p-1.5 rounded-lg bg-slate-800">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+            <div class="p-5 overflow-y-auto space-y-4 text-xs sm:text-sm">
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div class="bg-amber-50/70 border border-amber-200 rounded-xl p-4 space-y-1.5">
+                        <h4 class="font-bold text-amber-900 flex items-center gap-1.5 text-sm"><i data-lucide="utensils" class="w-4 h-4"></i> Cocina</h4>
+                        <ul class="text-slate-700 space-y-1 text-xs">
+                            <li>• <strong>Bajo Mesada:</strong> Alto casco 72 cm + patas/zócalo 10 a 12 cm (total 82-84 cm sin mesada). Profundidad: 58 cm (para mesada de 60-62 cm).</li>
+                            <li>• <strong>Alacena Colgante:</strong> Alto 60 a 80 cm. Profundidad estándar: 30 a 33 cm (para no golpear la cabeza).</li>
+                            <li>• <strong>Separación mesada-alacena:</strong> 55 a 60 cm libres.</li>
+                        </ul>
+                    </div>
+                    <div class="bg-blue-50/70 border border-blue-200 rounded-xl p-4 space-y-1.5">
+                        <h4 class="font-bold text-blue-900 flex items-center gap-1.5 text-sm"><i data-lucide="briefcase" class="w-4 h-4"></i> Oficina y Estudio</h4>
+                        <ul class="text-slate-700 space-y-1 text-xs">
+                            <li>• <strong>Escritorio Operativo:</strong> Alto ergonómico fijo 74 a 75 cm. Profundidad mínima 60 cm (ideal 70 cm). Largo: 120, 140 o 160 cm.</li>
+                            <li>• <strong>Cajonera Rodante:</strong> Ancho 40-42 cm, Alto 58-62 cm (entra debajo del escritorio), Profundidad 45-50 cm.</li>
+                            <li>• <strong>Biblioteca / Archivador:</strong> Profundidad 32 a 38 cm (carpetas A4/oficio).</li>
+                        </ul>
+                    </div>
+                    <div class="bg-cyan-50/70 border border-cyan-200 rounded-xl p-4 space-y-1.5">
+                        <h4 class="font-bold text-cyan-900 flex items-center gap-1.5 text-sm"><i data-lucide="droplets" class="w-4 h-4"></i> Baño</h4>
+                        <ul class="text-slate-700 space-y-1 text-xs">
+                            <li>• <strong>Vanitory con Patas:</strong> Alto final con bacha 80 a 85 cm. Profundidad estándar: 42 a 46 cm. Anchos: 50, 60, 80, 100 cm.</li>
+                            <li>• <strong>Vanitory Colgante:</strong> Alto casco 45 a 55 cm (se instala a 82 cm del piso).</li>
+                            <li>• <strong>Botiquín / Espejero:</strong> Profundidad 13 a 16 cm. Alto 60 a 70 cm.</li>
+                        </ul>
+                    </div>
+                    <div class="bg-purple-50/70 border border-purple-200 rounded-xl p-4 space-y-1.5">
+                        <h4 class="font-bold text-purple-900 flex items-center gap-1.5 text-sm"><i data-lucide="bed-double" class="w-4 h-4"></i> Dormitorio y Herrajes</h4>
+                        <ul class="text-slate-700 space-y-1 text-xs">
+                            <li>• <strong>Cómoda / Cajonera:</strong> Alto 85 a 95 cm, Profundidad 45 a 50 cm.</li>
+                            <li>• <strong>Mesa de Luz:</strong> Ancho 40-48 cm, Alto 52-58 cm, Profundidad 35-40 cm.</li>
+                            <li>• <strong>Regla Herrajes:</strong> Corredera telescópica descuenta <strong>12,7 mm</strong> por lado. Puertas hasta 90 cm llevan 2 bisagras; mayores llevan 3 o 4.</li>
+                        </ul>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal de Vista Previa e Impresión A4 (Orden de Trabajo y Planos) -->
+    <div id="print-modal" class="fixed inset-0 z-50 hidden overflow-y-auto p-2 sm:p-6 flex justify-center items-start">
+        <div id="print-modal-backdrop" onclick="closePrintModal()" class="fixed inset-0 bg-slate-900/75 backdrop-blur-sm"></div>
+
+        <div id="print-sheet-wrapper" class="relative z-10 bg-white rounded-2xl shadow-2xl border border-slate-200 max-w-4xl w-full my-auto flex flex-col overflow-hidden">
+            <!-- Barra de controles de impresión (no se imprime) -->
+            <div id="print-toolbar" class="bg-slate-900 text-white px-4 sm:px-6 py-3.5 flex flex-wrap items-center justify-between gap-3">
+                <div class="flex items-center gap-2.5">
+                    <i data-lucide="file-text" class="w-5 h-5 text-amber-400"></i>
+                    <div>
+                        <h3 class="font-bold text-sm sm:text-base">Orden de Trabajo y Planos (Formato A4)</h3>
+                        <p class="text-[11px] text-slate-400">Listo para imprimir o guardar como PDF desde tu navegador</p>
+                    </div>
+                </div>
+
+                <div class="flex flex-wrap items-center gap-2 sm:gap-3">
+                    <label class="inline-flex items-center gap-2 bg-slate-800 border border-slate-700 px-3 py-1.5 rounded-xl text-xs cursor-pointer select-none">
+                        <input type="checkbox" id="print-include-prices" checked onchange="renderPrintSheet()" class="rounded text-amber-500 focus:ring-amber-500">
+                        <span>Incluir Presupuesto</span>
+                    </label>
+                    <button onclick="window.print()" class="bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold text-xs sm:text-sm px-4 py-2 rounded-xl flex items-center gap-1.5 shadow transition">
+                        <i data-lucide="printer" class="w-4 h-4"></i>
+                        Imprimir / Guardar PDF
+                    </button>
+                    <button onclick="closePrintModal()" class="text-slate-400 hover:text-white p-1.5 rounded-lg bg-slate-800">
+                        <i data-lucide="x" class="w-5 h-5"></i>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Contenido imprimible de la hoja A4 -->
+            <div id="print-body" class="p-5 sm:p-8 space-y-6 bg-white text-slate-900 max-h-[82vh] overflow-y-auto">
+                <!-- Encabezado de Orden de Trabajo -->
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b-2 border-slate-900 pb-4">
+                    <div>
+                        <div class="flex items-center gap-2">
+                            <span class="bg-slate-900 text-amber-400 font-extrabold text-xs px-2.5 py-1 rounded-md tracking-wider">MELAMINASTUDIO SGO</span>
+                            <span class="text-xs font-semibold text-slate-500">Santiago del Estero • Carpintería en Melamina</span>
+                        </div>
+                        <div class="mt-2 flex flex-wrap items-center gap-2">
+                            <label for="print-project-name" class="text-xs font-bold text-slate-500 uppercase">Proyecto / Cliente:</label>
+                            <input type="text" id="print-project-name" value="Mueble a Medida - Cliente SGO" oninput="syncProjectName(this.value)" class="font-bold text-base sm:text-lg text-slate-900 border-b border-dashed border-slate-400 focus:border-amber-600 outline-none px-1 py-0.5 bg-amber-50/40 rounded">
+                        </div>
+                    </div>
+                    <div class="text-left sm:text-right text-xs text-slate-600 space-y-0.5">
+                        <div><strong>Fecha:</strong> <span id="print-date"></span></div>
+                        <div><strong>Medidas Grales:</strong> <span id="print-dims" class="font-bold text-slate-900"></span></div>
+                        <div><strong>Terminación:</strong> <span id="print-finish" class="font-bold text-slate-900"></span></div>
+                    </div>
+                </div>
+
+                <!-- Esquema Técnico Acotado (Frente y Perfil) -->
+                <div class="print-break-avoid">
+                    <h4 class="text-xs font-extrabold uppercase tracking-wider text-slate-700 mb-2 flex items-center gap-1.5">
+                        <span>1. Esquema Técnico Acotado (Frente y Perfil)</span>
+                    </h4>
+                    <div id="print-schematic-container" class="border border-slate-300 rounded-xl p-3 bg-slate-50/50">
+                        <!-- SVG técnico generado dinámicamente -->
+                    </div>
+                </div>
+
+                <!-- Lista de Despiece y Cortes -->
+                <div class="print-break-avoid">
+                    <h4 class="text-xs font-extrabold uppercase tracking-wider text-slate-700 mb-2">
+                        2. Planilla de Despiece para Corte y Pegado de Canto (en mm)
+                    </h4>
+                    <div class="border border-slate-300 rounded-xl overflow-hidden">
+                        <table class="w-full text-left text-xs">
+                            <thead class="bg-slate-900 text-white">
+                                <tr>
+                                    <th class="py-2 px-3 font-semibold">Pieza</th>
+                                    <th class="py-2 px-3 font-semibold text-center">Cant.</th>
+                                    <th class="py-2 px-3 font-semibold text-right">Largo (mm)</th>
+                                    <th class="py-2 px-3 font-semibold text-right">Ancho (mm)</th>
+                                    <th class="py-2 px-3 font-semibold text-center">Espesor / Mat.</th>
+                                    <th class="py-2 px-3 font-semibold text-center">Tapacanto</th>
+                                </tr>
+                            </thead>
+                            <tbody id="print-cutlist-body" class="divide-y divide-slate-200">
+                                <!-- Generado por JS -->
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+
+                <!-- Optimización de Placas -->
+                <div class="print-break-avoid">
+                    <h4 class="text-xs font-extrabold uppercase tracking-wider text-slate-700 mb-2">
+                        3. Distribución en Placas Estándar
+                    </h4>
+                    <div id="print-boards-container" class="grid grid-cols-1 md:grid-cols-2 gap-3">
+                        <!-- SVG de placas generado por JS -->
+                    </div>
+                </div>
+
+                <!-- Herrajes y Presupuesto Opcional -->
+                <div id="print-hardware-budget-section" class="print-break-avoid grid grid-cols-1 md:grid-cols-2 gap-4 pt-2 border-t border-slate-200">
+                    <div class="border border-slate-200 rounded-xl p-3.5 bg-slate-50/70">
+                        <h4 class="text-xs font-extrabold uppercase tracking-wider text-slate-700 mb-2">4. Herrajes y Consumibles</h4>
+                        <ul id="print-hardware-list" class="text-xs text-slate-800 space-y-1.5">
+                            <!-- Generado por JS -->
+                        </ul>
+                    </div>
+                    <div id="print-budget-box" class="border border-slate-300 rounded-xl p-3.5 bg-amber-50/40">
+                        <h4 class="text-xs font-extrabold uppercase tracking-wider text-slate-700 mb-2">5. Resumen de Presupuesto (ARS $)</h4>
+                        <div id="print-budget-summary" class="text-xs space-y-1.5">
+                            <!-- Generado por JS -->
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Notificación Toast Flotante -->
+    <div id="toast" class="fixed bottom-5 right-5 z-50 transform translate-y-24 opacity-0 transition-all duration-300 bg-slate-900 text-white px-4 py-3 rounded-xl shadow-xl border border-slate-700 flex items-center gap-3 max-w-sm">
+        <div class="bg-emerald-500/20 text-emerald-400 p-1.5 rounded-lg">
+            <i data-lucide="check-circle-2" class="w-5 h-5"></i>
+        </div>
+        <div class="text-sm" id="toast-message">Copiado al portapapeles</div>
+    </div>
+
+    <!-- Contenedor Principal -->
+    <main class="flex-1 max-w-7xl w-full mx-auto px-3 sm:px-4 py-4 grid grid-cols-1 lg:grid-cols-12 gap-5">
+        
+        <!-- COLUMNA IZQUIERDA: Panel de Configuración Paramétrica (4 cols en desktop) -->
+        <aside class="lg:col-span-4 space-y-4">
+            
+            <!-- 1. Catálogo por Ambiente y Plantillas Estándar -->
+            <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-4 space-y-3">
+                <div class="flex items-center justify-between">
+                    <h2 class="text-sm font-bold text-slate-800 uppercase tracking-wider flex items-center gap-2">
+                        <i data-lucide="sparkles" class="w-4 h-4 text-amber-600"></i>
+                        1. Plantillas Medidas Estándar
+                    </h2>
+                    <span class="text-[11px] text-slate-400 font-medium">Clic para cargar</span>
+                </div>
+
+                <!-- Pestañas de Categoría -->
+                <div class="grid grid-cols-4 gap-1.5 bg-slate-100 p-1 rounded-xl">
+                    <button onclick="selectCategory('cocina')" id="cat-btn-cocina" class="cat-btn py-1.5 px-2 rounded-lg text-xs font-bold bg-white text-amber-700 shadow-sm transition">Cocina</button>
+                    <button onclick="selectCategory('oficina')" id="cat-btn-oficina" class="cat-btn py-1.5 px-2 rounded-lg text-xs font-medium text-slate-600 hover:text-slate-900 transition">Oficina</button>
+                    <button onclick="selectCategory('bano')" id="cat-btn-bano" class="cat-btn py-1.5 px-2 rounded-lg text-xs font-medium text-slate-600 hover:text-slate-900 transition">Baño</button>
+                    <button onclick="selectCategory('dormitorio')" id="cat-btn-dormitorio" class="cat-btn py-1.5 px-2 rounded-lg text-xs font-medium text-slate-600 hover:text-slate-900 transition">Hogar</button>
+                </div>
+
+                <!-- Lista de Muebles Estándar de la Categoría -->
+                <div id="presets-container" class="grid grid-cols-1 gap-2">
+                    <!-- Generado dinámicamente por JS -->
+                </div>
+
+                <!-- Selector Manual de Estructura Base -->
+                <div class="pt-2 border-t border-slate-100">
+                    <span class="text-[11px] font-semibold text-slate-500 uppercase tracking-wider block mb-2">O elegí estructura libre:</span>
+                    <div class="grid grid-cols-4 gap-1.5">
+                        <button id="btn-mod-cajonera" onclick="setModuleType('cajonera')" class="mod-btn active flex flex-col items-center justify-center p-2 rounded-xl border-2 border-amber-500 bg-amber-50/70 text-amber-900 font-semibold text-[11px] transition">
+                            <i data-lucide="rows-3" class="w-4 h-4 mb-0.5 text-amber-600"></i>
+                            Cajones
+                        </button>
+                        <button id="btn-mod-bajomesada" onclick="setModuleType('bajomesada')" class="mod-btn flex flex-col items-center justify-center p-2 rounded-xl border border-slate-200 hover:bg-slate-50 text-slate-600 font-medium text-[11px] transition">
+                            <i data-lucide="columns-2" class="w-4 h-4 mb-0.5 text-slate-500"></i>
+                            Mixto
+                        </button>
+                        <button id="btn-mod-puertas" onclick="setModuleType('puertas')" class="mod-btn flex flex-col items-center justify-center p-2 rounded-xl border border-slate-200 hover:bg-slate-50 text-slate-600 font-medium text-[11px] transition">
+                            <i data-lucide="door-closed" class="w-4 h-4 mb-0.5 text-slate-500"></i>
+                            Puertas
+                        </button>
+                        <button id="btn-mod-escritorio" onclick="setModuleType('escritorio')" class="mod-btn flex flex-col items-center justify-center p-2 rounded-xl border border-slate-200 hover:bg-slate-50 text-slate-600 font-medium text-[11px] transition">
+                            <i data-lucide="monitor" class="w-4 h-4 mb-0.5 text-slate-500"></i>
+                            Escritorio
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Dimensiones Principales -->
+            <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-4 space-y-4">
+                <h2 class="text-sm font-bold text-slate-800 uppercase tracking-wider flex items-center gap-2">
+                    <i data-lucide="ruler" class="w-4 h-4 text-amber-600"></i>
+                    2. Medidas Generales (cm)
+                </h2>
+
+                <!-- Ancho -->
+                <div>
+                    <div class="flex justify-between text-xs font-medium mb-1">
+                        <label for="input-width" class="text-slate-600">Ancho Total</label>
+                        <div class="flex items-center gap-1">
+                            <input type="number" id="num-width" min="30" max="240" value="80" class="w-16 text-right font-bold text-slate-800 bg-slate-100 rounded-md px-1.5 py-0.5 border border-slate-300" onchange="syncDimension('width', this.value)">
+                            <span class="text-slate-500">cm</span>
+                        </div>
+                    </div>
+                    <input type="range" id="input-width" min="30" max="240" value="80" class="w-full h-2 bg-slate-200 rounded-lg cursor-pointer" oninput="syncDimension('width', this.value)">
+                </div>
+
+                <!-- Alto -->
+                <div>
+                    <div class="flex justify-between text-xs font-medium mb-1">
+                        <label for="input-height" class="text-slate-600">Alto Total</label>
+                        <div class="flex items-center gap-1">
+                            <input type="number" id="num-height" min="35" max="240" value="82" class="w-16 text-right font-bold text-slate-800 bg-slate-100 rounded-md px-1.5 py-0.5 border border-slate-300" onchange="syncDimension('height', this.value)">
+                            <span class="text-slate-500">cm</span>
+                        </div>
+                    </div>
+                    <input type="range" id="input-height" min="35" max="240" value="82" class="w-full h-2 bg-slate-200 rounded-lg cursor-pointer" oninput="syncDimension('height', this.value)">
+                </div>
+
+                <!-- Profundidad -->
+                <div>
+                    <div class="flex justify-between text-xs font-medium mb-1">
+                        <label for="input-depth" class="text-slate-600">Profundidad</label>
+                        <div class="flex items-center gap-1">
+                            <input type="number" id="num-depth" min="14" max="90" value="58" class="w-16 text-right font-bold text-slate-800 bg-slate-100 rounded-md px-1.5 py-0.5 border border-slate-300" onchange="syncDimension('depth', this.value)">
+                            <span class="text-slate-500">cm</span>
+                        </div>
+                    </div>
+                    <input type="range" id="input-depth" min="14" max="90" value="58" class="w-full h-2 bg-slate-200 rounded-lg cursor-pointer" oninput="syncDimension('depth', this.value)">
+                </div>
+
+                <!-- Zócalo y Espesor -->
+                <div class="grid grid-cols-2 gap-3 pt-2 border-t border-slate-100">
+                    <div>
+                        <label class="block text-xs font-medium text-slate-600 mb-1">Altura Zócalo / Patas</label>
+                        <select id="select-plinth" onchange="updateState()" class="w-full text-xs font-semibold bg-slate-50 border border-slate-300 rounded-xl px-2.5 py-2 text-slate-800">
+                            <option value="0">Sin zócalo (Colgante / 0 cm)</option>
+                            <option value="70">7 cm (Dormitorio / Oficina)</option>
+                            <option value="100" selected>10 cm (Cocina / Baño)</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block text-xs font-medium text-slate-600 mb-1">Espesor Placa</label>
+                        <select id="select-thickness" onchange="updateState()" class="w-full text-xs font-semibold bg-slate-50 border border-slate-300 rounded-xl px-2.5 py-2 text-slate-800">
+                            <option value="18" selected>18 mm (Estándar)</option>
+                            <option value="15">15 mm (Económico)</option>
+                        </select>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Cajones, Estantes y Correderas -->
+            <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-4 space-y-4">
+                <h2 class="text-sm font-bold text-slate-800 uppercase tracking-wider flex items-center gap-2">
+                    <i data-lucide="sliders-horizontal" class="w-4 h-4 text-amber-600"></i>
+                    3. Interior y Herrajes
+                </h2>
+
+                <!-- Control dinámico según módulo -->
+                <div id="drawers-control">
+                    <div class="flex justify-between text-xs font-medium mb-1">
+                        <label class="text-slate-600" id="drawers-label">Cantidad de Cajones</label>
+                        <span id="val-drawers" class="font-bold text-amber-700 bg-amber-50 px-2 py-0.5 rounded-md border border-amber-200">1 cajón</span>
+                    </div>
+                    <input type="range" id="input-drawers" min="0" max="6" value="1" class="w-full h-2 bg-slate-200 rounded-lg cursor-pointer" oninput="updateState()">
+                </div>
+
+                <!-- Control de puertas (visible en modo puertas) -->
+                <div id="doors-control" class="hidden">
+                    <label class="block text-xs font-medium text-slate-600 mb-1">Configuración de Puertas</label>
+                    <select id="select-doors-count" onchange="updateState()" class="w-full text-xs font-semibold bg-slate-50 border border-slate-300 rounded-xl px-2.5 py-2 text-slate-800">
+                        <option value="0">Sin puertas (Estantería abierta)</option>
+                        <option value="1">1 Puerta abatible</option>
+                        <option value="2" selected>2 Puertas abatibles</option>
+                    </select>
+                </div>
+
+                <!-- Tipo de Corredera Telescópica -->
+                <div id="slides-control" class="space-y-2 pt-1">
+                    <label class="block text-xs font-medium text-slate-600">Corredera Telescópica</label>
+                    <select id="select-slide-type" onchange="updateState()" class="w-full text-xs font-semibold bg-slate-50 border border-slate-300 rounded-xl px-2.5 py-2 text-slate-800">
+                        <option value="standard" selected>Telescópica Estándar 45mm (25 kg)</option>
+                        <option value="reinforced">Telescópica Reforzada (35 kg)</option>
+                        <option value="softclose">Telescópica Cierre Suave (Soft Close)</option>
+                    </select>
+                    <div class="flex items-center justify-between bg-slate-50 p-2.5 rounded-xl border border-slate-200/80 text-xs">
+                        <span class="text-slate-500">Largo sugerido s/ prof.:</span>
+                        <span id="badge-slide-length" class="font-bold text-slate-800 bg-white px-2 py-0.5 rounded border border-slate-200">500 mm (50 cm)</span>
+                    </div>
+                </div>
+
+                <!-- Fondo MDF -->
+                <div id="backpanel-control" class="flex items-center justify-between pt-2 border-t border-slate-100">
+                    <div>
+                        <span class="text-xs font-semibold text-slate-700 block">Fondo Fibrofácil 3 mm</span>
+                        <span class="text-[11px] text-slate-400">Placa trasera clavada/atornillada</span>
+                    </div>
+                    <label class="relative inline-flex items-center cursor-pointer">
+                        <input type="checkbox" id="check-backpanel" checked onchange="updateState()" class="sr-only peer">
+                        <div class="w-10 h-5 bg-slate-200 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-amber-500"></div>
+                    </label>
+                </div>
+            </div>
+
+            <!-- Color / Textura Melamina -->
+            <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-4">
+                <h2 class="text-sm font-bold text-slate-800 uppercase tracking-wider mb-3 flex items-center gap-2">
+                    <i data-lucide="palette" class="w-4 h-4 text-amber-600"></i>
+                    4. Color de Melamina
+                </h2>
+                <div class="grid grid-cols-5 gap-2" id="color-swatches">
+                    <button onclick="setMelamineColor('blanco')" data-color="blanco" class="swatch-btn ring-2 ring-amber-500 ring-offset-2 rounded-xl p-1 flex flex-col items-center gap-1 transition">
+                        <span class="w-8 h-8 rounded-lg bg-slate-50 border border-slate-300 shadow-inner block"></span>
+                        <span class="text-[10px] font-semibold text-slate-700">Blanco</span>
+                    </button>
+                    <button onclick="setMelamineColor('roble')" data-color="roble" class="swatch-btn rounded-xl p-1 flex flex-col items-center gap-1 hover:bg-slate-50 transition">
+                        <span class="w-8 h-8 rounded-lg bg-[#c49a6c] border border-amber-900/20 shadow-inner block"></span>
+                        <span class="text-[10px] font-medium text-slate-600">Roble</span>
+                    </button>
+                    <button onclick="setMelamineColor('helsinki')" data-color="helsinki" class="swatch-btn rounded-xl p-1 flex flex-col items-center gap-1 hover:bg-slate-50 transition">
+                        <span class="w-8 h-8 rounded-lg bg-[#dfd3c3] border border-stone-400/30 shadow-inner block"></span>
+                        <span class="text-[10px] font-medium text-slate-600">Helsinki</span>
+                    </button>
+                    <button onclick="setMelamineColor('grafito')" data-color="grafito" class="swatch-btn rounded-xl p-1 flex flex-col items-center gap-1 hover:bg-slate-50 transition">
+                        <span class="w-8 h-8 rounded-lg bg-[#475569] border border-slate-700 shadow-inner block"></span>
+                        <span class="text-[10px] font-medium text-slate-600">Grafito</span>
+                    </button>
+                    <button onclick="setMelamineColor('negro')" data-color="negro" class="swatch-btn rounded-xl p-1 flex flex-col items-center gap-1 hover:bg-slate-50 transition">
+                        <span class="w-8 h-8 rounded-lg bg-[#1e293b] border border-black shadow-inner block"></span>
+                        <span class="text-[10px] font-medium text-slate-600">Negro</span>
+                    </button>
+                </div>
+                <p id="color-price-note" class="text-[11px] text-slate-500 mt-2.5 bg-slate-50 px-2.5 py-1.5 rounded-lg border border-slate-200/70">
+                    Tarifa aplicada: <strong>Melamina Blanca</strong> (Placa 183x260 cm)
+                </p>
+            </div>
+        </aside>
+
+        <!-- COLUMNA DERECHA: Visor 3D + Pestañas de Despiece, Optimización y Presupuesto (8 cols en desktop) -->
+        <section class="lg:col-span-8 flex flex-col gap-5">
+            
+            <!-- VISOR 3D INTERACTIVO -->
+            <div class="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden relative">
+                <!-- Barra flotante superior en visor 3D -->
+                <div class="absolute top-3 left-3 right-3 z-10 flex flex-wrap items-center justify-between gap-2 pointer-events-none">
+                    <div class="bg-white/90 backdrop-blur-md px-3 py-1.5 rounded-xl border border-slate-200 shadow-sm pointer-events-auto flex items-center gap-2 text-xs font-semibold text-slate-700">
+                        <span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
+                        <span id="viewer-dims-label">80 × 82 × 58 cm</span>
+                    </div>
+
+                    <div class="flex items-center gap-2 pointer-events-auto">
+                        <button id="btn-toggle-drawers" onclick="toggleDrawersAnimation()" class="bg-amber-500 hover:bg-amber-400 active:scale-95 text-slate-900 font-bold text-xs px-3 py-2 rounded-xl shadow-md flex items-center gap-1.5 transition">
+                            <i data-lucide="move-horizontal" class="w-4 h-4"></i>
+                            <span id="btn-toggle-drawers-text">Abrir Cajones / Puertas</span>
+                        </button>
+                        <button onclick="resetCamera()" title="Centrar Vista" class="bg-white/90 hover:bg-white text-slate-700 p-2 rounded-xl border border-slate-200 shadow-sm transition">
+                            <i data-lucide="rotate-ccw" class="w-4 h-4"></i>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Contenedor Canvas Three.js -->
+                <div id="canvas-container" class="w-full h-[340px] sm:h-[420px] bg-gradient-to-b from-slate-100 to-slate-200/80 cursor-grab active:cursor-grabbing"></div>
+
+                <!-- Ayuda inferior -->
+                <div class="bg-slate-50 px-4 py-2 border-t border-slate-200 flex flex-wrap items-center justify-between text-[11px] text-slate-500 gap-2">
+                    <span>🖱️ Arrastrá para girar • Rueda para zoom • Clic derecho para mover</span>
+                    <span class="font-medium text-slate-600">Luz corredera aplicada: 12,7 mm por lado</span>
+                </div>
+            </div>
+
+            <!-- NAVEGACIÓN DE PESTAÑAS DE RESULTADOS -->
+            <div class="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
+                <div class="flex border-b border-slate-200 bg-slate-50/70 overflow-x-auto">
+                    <button onclick="switchTab('presupuesto')" id="tab-btn-presupuesto" class="tab-btn flex-1 min-w-[130px] py-3.5 px-4 text-xs sm:text-sm font-bold text-amber-700 border-b-2 border-amber-500 bg-white flex items-center justify-center gap-2 transition">
+                        <i data-lucide="calculator" class="w-4 h-4"></i>
+                        Presupuesto SGO
+                    </button>
+                    <button onclick="switchTab('despiece')" id="tab-btn-despiece" class="tab-btn flex-1 min-w-[130px] py-3.5 px-4 text-xs sm:text-sm font-medium text-slate-600 hover:text-slate-900 flex items-center justify-center gap-2 transition">
+                        <i data-lucide="list-checks" class="w-4 h-4"></i>
+                        Lista de Cortes (<span id="badge-pieces-count">0</span>)
+                    </button>
+                    <button onclick="switchTab('optimizador')" id="tab-btn-optimizador" class="tab-btn flex-1 min-w-[130px] py-3.5 px-4 text-xs sm:text-sm font-medium text-slate-600 hover:text-slate-900 flex items-center justify-center gap-2 transition">
+                        <i data-lucide="scissors" class="w-4 h-4"></i>
+                        Plano Placas (<span id="badge-boards-count">1</span>)
+                    </button>
+                    <button onclick="switchTab('precios')" id="tab-btn-precios" class="tab-btn flex-1 min-w-[130px] py-3.5 px-4 text-xs sm:text-sm font-medium text-slate-600 hover:text-slate-900 flex items-center justify-center gap-2 transition">
+                        <i data-lucide="tags" class="w-4 h-4"></i>
+                        Editar Precios Locales
+                    </button>
+                </div>
+
+                <!-- CONTENIDO PESTAÑA 1: PRESUPUESTO -->
+                <div id="tab-content-presupuesto" class="tab-content p-4 sm:p-6 space-y-6">
+                    <!-- Tarjetas KPI principales -->
+                    <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                        <div class="bg-slate-50 border border-slate-200 rounded-xl p-4">
+                            <span class="text-xs font-medium text-slate-500 block">Costo Materiales + Corte</span>
+                            <span id="kpi-total-cost" class="text-2xl font-bold text-slate-900 mt-1 block">$ 0</span>
+                            <span class="text-[11px] text-slate-400 mt-1 block">Placas enteras + herrajes + cortes</span>
+                        </div>
+                        <div class="bg-amber-50/70 border border-amber-200 rounded-xl p-4">
+                            <span class="text-xs font-medium text-amber-800 block">Precio Sugerido al Cliente</span>
+                            <span id="kpi-client-price" class="text-2xl font-bold text-amber-700 mt-1 block">$ 0</span>
+                            <span id="kpi-margin-label" class="text-[11px] text-amber-700/80 mt-1 block">Incluye 40% mano de obra/margen</span>
+                        </div>
+                        <div class="bg-emerald-50/60 border border-emerald-200 rounded-xl p-4">
+                            <span class="text-xs font-medium text-emerald-800 block">Materiales a Comprar</span>
+                            <div class="text-xs font-semibold text-emerald-950 mt-1.5 space-y-0.5">
+                                <div id="kpi-boards-summary">• 1 placa melamina 18mm</div>
+                                <div id="kpi-slides-summary">• 1 par corredera 50cm</div>
+                                <div id="kpi-edge-summary">• 14.5 m tapacanto PVC</div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Desglose detallado -->
+                    <div>
+                        <div class="flex items-center justify-between mb-3">
+                            <h3 class="text-xs font-bold uppercase tracking-wider text-slate-500">Desglose de Costos (Pesos Argentinos - Ref. Santiago del Estero)</h3>
+                            <button onclick="openPrintModal()" class="text-xs font-semibold text-amber-700 hover:text-amber-800 flex items-center gap-1">
+                                <i data-lucide="printer" class="w-3.5 h-3.5"></i>
+                                Imprimir Orden A4
+                            </button>
+                        </div>
+                        <div class="border border-slate-200 rounded-xl overflow-hidden">
+                            <table class="w-full text-left text-xs sm:text-sm">
+                                <thead class="bg-slate-50 text-slate-600 border-b border-slate-200">
+                                    <tr>
+                                        <th class="py-2.5 px-3 font-semibold">Concepto / Material</th>
+                                        <th class="py-2.5 px-3 font-semibold text-center">Cantidad</th>
+                                        <th class="py-2.5 px-3 font-semibold text-right">Precio Unit.</th>
+                                        <th class="py-2.5 px-3 font-semibold text-right">Subtotal</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="budget-table-body" class="divide-y divide-slate-100">
+                                    <!-- Generado por JS -->
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+
+                    <!-- Nota de proveedores locales -->
+                    <div class="bg-blue-50/70 border border-blue-200 rounded-xl p-3.5 flex items-start gap-3 text-xs text-blue-900">
+                        <i data-lucide="info" class="w-5 h-5 text-blue-600 shrink-0 mt-0.5"></i>
+                        <div>
+                            <p class="font-semibold">Tip para comprar en Santiago del Estero:</p>
+                            <p class="mt-0.5 text-blue-800/90">Usá <strong>"Imprimir / PDF"</strong> para sacar la hoja A4 con planos acotados y cortes, o <strong>"WhatsApp"</strong> para enviarle la lista a locales como <em>Busper Melamina & Herrajes</em>, <em>El Rey de la Melamina</em> o <em>Hiperplaca</em>.</p>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- CONTENIDO PESTAÑA 2: LISTA DE DESPIECE -->
+                <div id="tab-content-despiece" class="tab-content hidden p-4 sm:p-6 space-y-4">
+                    <div class="flex flex-wrap items-center justify-between gap-2">
+                        <div>
+                            <h3 class="text-sm font-bold text-slate-800">Planilla de Despiece para Maderera</h3>
+                            <p class="text-xs text-slate-500">Medidas finales de corte en milímetros (ya tienen descontado el espesor de placa y luz de correderas).</p>
+                        </div>
+                        <div class="flex items-center gap-2">
+                            <button onclick="openPrintModal()" class="text-xs font-semibold bg-amber-500 hover:bg-amber-400 text-slate-900 px-3 py-2 rounded-xl flex items-center gap-1.5 transition">
+                                <i data-lucide="printer" class="w-3.5 h-3.5"></i>
+                                Imprimir Planilla
+                            </button>
+                            <button onclick="copyCutListCSV()" class="text-xs font-semibold bg-slate-100 hover:bg-slate-200 text-slate-800 px-3 py-2 rounded-xl border border-slate-300 flex items-center gap-1.5 transition">
+                                <i data-lucide="copy" class="w-3.5 h-3.5"></i>
+                                Copiar Tabla
+                            </button>
+                        </div>
+                    </div>
+
+                    <div class="border border-slate-200 rounded-xl overflow-x-auto">
+                        <table class="w-full text-left text-xs">
+                            <thead class="bg-slate-800 text-white">
+                                <tr>
+                                    <th class="py-2.5 px-3 font-semibold">Pieza</th>
+                                    <th class="py-2.5 px-3 font-semibold text-center">Cant.</th>
+                                    <th class="py-2.5 px-3 font-semibold text-right">Largo (mm)</th>
+                                    <th class="py-2.5 px-3 font-semibold text-right">Ancho (mm)</th>
+                                    <th class="py-2.5 px-3 font-semibold text-center">Material</th>
+                                    <th class="py-2.5 px-3 font-semibold text-center">Tapacanto PVC</th>
+                                </tr>
+                            </thead>
+                            <tbody id="cutlist-table-body" class="divide-y divide-slate-200 bg-white">
+                                <!-- Generado por JS -->
+                            </tbody>
+                        </table>
+                    </div>
+
+                    <div class="text-[11px] text-slate-500 flex flex-wrap gap-4 bg-slate-50 p-3 rounded-xl border border-slate-200">
+                        <span><strong>L1 / L2:</strong> Bordes largos</span>
+                        <span><strong>A1 / A2:</strong> Bordes anchos</span>
+                        <span><strong>Descuento corredera telescópica:</strong> 12.7 mm por lado (25.4 mm total)</span>
+                    </div>
+                </div>
+
+                <!-- CONTENIDO PESTAÑA 3: OPTIMIZADOR DE CORTES EN PLACA -->
+                <div id="tab-content-optimizador" class="tab-content hidden p-4 sm:p-6 space-y-4">
+                    <div class="flex flex-wrap items-center justify-between gap-3 bg-slate-50 p-3.5 rounded-xl border border-slate-200">
+                        <div>
+                            <h3 class="text-sm font-bold text-slate-800">Optimización en Placa Estándar</h3>
+                            <p class="text-xs text-slate-500">Distribución automática respetando 4 mm de corte de sierra.</p>
+                        </div>
+                        <div class="flex items-center gap-2">
+                            <label class="text-xs font-semibold text-slate-700">Medida Placa:</label>
+                            <select id="select-board-size" onchange="updateState()" class="text-xs font-bold bg-white border border-slate-300 rounded-xl px-3 py-2 text-slate-800">
+                                <option value="2600x1830" selected>2600 × 1830 mm (Egger / Faplac)</option>
+                                <option value="2750x1830">2750 × 1830 mm (Faplac / Sadepan)</option>
+                            </select>
+                            <button onclick="openPrintModal()" class="text-xs font-bold bg-amber-500 hover:bg-amber-400 text-slate-900 px-3 py-2 rounded-xl flex items-center gap-1 transition">
+                                <i data-lucide="printer" class="w-3.5 h-3.5"></i>
+                                Imprimir Placas
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Estadísticas de aprovechamiento -->
+                    <div class="grid grid-cols-3 gap-3 text-center">
+                        <div class="bg-white border border-slate-200 rounded-xl p-3">
+                            <span class="text-[11px] text-slate-500 block">Placas Melamina</span>
+                            <span id="opt-boards-needed" class="text-lg font-bold text-slate-900">1 placa</span>
+                        </div>
+                        <div class="bg-white border border-slate-200 rounded-xl p-3">
+                            <span class="text-[11px] text-slate-500 block">Aprovechamiento</span>
+                            <span id="opt-efficiency" class="text-lg font-bold text-emerald-600">68%</span>
+                        </div>
+                        <div class="bg-white border border-slate-200 rounded-xl p-3">
+                            <span class="text-[11px] text-slate-500 block">Desperdicio / Retazo</span>
+                            <span id="opt-waste" class="text-lg font-bold text-amber-600">32%</span>
+                        </div>
+                    </div>
+
+                    <!-- Contenedor Visual de Placas SVG -->
+                    <div id="boards-visual-container" class="space-y-4">
+                        <!-- Diagramas generados por JS -->
+                    </div>
+                </div>
+
+                <!-- CONTENIDO PESTAÑA 4: EDITAR PRECIOS LOCALES SGO -->
+                <div id="tab-content-precios" class="tab-content hidden p-4 sm:p-6 space-y-5">
+                    <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 pb-3">
+                        <div>
+                            <h3 class="text-sm font-bold text-slate-800">Lista de Precios Locales (Santiago del Estero)</h3>
+                            <p class="text-xs text-slate-500">Modificá cualquier valor con el presupuesto que te pasen en Busper, El Rey de la Melamina o Hiperplaca. Se guarda automáticamente en tu navegador.</p>
+                        </div>
+                        <button onclick="resetDefaultPrices()" class="text-xs font-semibold text-slate-600 hover:text-slate-900 bg-slate-100 hover:bg-slate-200 px-3 py-2 rounded-xl border border-slate-300 transition">
+                            Restaurar Valores Ref.
+                        </button>
+                    </div>
+
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
+                        <!-- Tableros -->
+                        <div class="space-y-3 bg-slate-50 p-4 rounded-xl border border-slate-200">
+                            <h4 class="font-bold text-slate-800 uppercase tracking-wider text-[11px] text-amber-700">Placas y Tapacantos</h4>
+                            
+                            <div>
+                                <label class="block font-medium text-slate-700 mb-1">Placa Melamina Blanca 18mm (ARS $)</label>
+                                <input type="number" id="price-board-white" onchange="saveCustomPrices()" class="w-full font-bold bg-white border border-slate-300 rounded-lg px-3 py-2 text-slate-900">
+                            </div>
+                            <div>
+                                <label class="block font-medium text-slate-700 mb-1">Placa Melamina Color / Madera 18mm (ARS $)</label>
+                                <input type="number" id="price-board-color" onchange="saveCustomPrices()" class="w-full font-bold bg-white border border-slate-300 rounded-lg px-3 py-2 text-slate-900">
+                            </div>
+                            <div>
+                                <label class="block font-medium text-slate-700 mb-1">Placa Fondo Fibrofácil 3mm (ARS $)</label>
+                                <input type="number" id="price-board-mdf3" onchange="saveCustomPrices()" class="w-full font-bold bg-white border border-slate-300 rounded-lg px-3 py-2 text-slate-900">
+                            </div>
+                            <div>
+                                <label class="block font-medium text-slate-700 mb-1">Tapacanto PVC 0.45mm (Precio por metro $)</label>
+                                <input type="number" id="price-edge-meter" onchange="saveCustomPrices()" class="w-full font-bold bg-white border border-slate-300 rounded-lg px-3 py-2 text-slate-900">
+                            </div>
+                        </div>
+
+                        <!-- Herrajes y Mano de obra -->
+                        <div class="space-y-3 bg-slate-50 p-4 rounded-xl border border-slate-200">
+                            <h4 class="font-bold text-slate-800 uppercase tracking-wider text-[11px] text-amber-700">Correderas, Cortes y Margen</h4>
+                            
+                            <div>
+                                <label class="block font-medium text-slate-700 mb-1">Par Correderas Telescópicas Estándar ($)</label>
+                                <input type="number" id="price-slide-standard" onchange="saveCustomPrices()" class="w-full font-bold bg-white border border-slate-300 rounded-lg px-3 py-2 text-slate-900">
+                            </div>
+                            <div>
+                                <label class="block font-medium text-slate-700 mb-1">Par Correderas Reforzadas / Cierre Suave ($)</label>
+                                <input type="number" id="price-slide-premium" onchange="saveCustomPrices()" class="w-full font-bold bg-white border border-slate-300 rounded-lg px-3 py-2 text-slate-900">
+                            </div>
+                            <div>
+                                <label class="block font-medium text-slate-700 mb-1">Servicio de Corte + Pegado de Canto (por placa $)</label>
+                                <input type="number" id="price-cut-service" onchange="saveCustomPrices()" class="w-full font-bold bg-white border border-slate-300 rounded-lg px-3 py-2 text-slate-900">
+                            </div>
+                            <div class="grid grid-cols-2 gap-2">
+                                <div>
+                                    <label class="block font-medium text-slate-700 mb-1">Bisagra Cazoleta 35mm ($ c/u)</label>
+                                    <input type="number" id="price-hinge-unit" onchange="saveCustomPrices()" class="w-full font-bold bg-white border border-slate-300 rounded-lg px-3 py-2 text-slate-900">
+                                </div>
+                                <div>
+                                    <label class="block font-medium text-slate-700 mb-1">Tornillos/Tarugos ($)</label>
+                                    <input type="number" id="price-hardware-kit" onchange="saveCustomPrices()" class="w-full font-bold bg-white border border-slate-300 rounded-lg px-3 py-2 text-slate-900">
+                                </div>
+                            </div>
+                            <div>
+                                <label class="block font-medium text-slate-700 mb-1">Margen / Mano de Obra Sugerida (%)</label>
+                                <input type="number" id="price-margin-pct" onchange="saveCustomPrices()" class="w-full font-bold bg-white border border-slate-300 rounded-lg px-3 py-2 text-slate-900">
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+            </div>
+        </section>
+    </main>
+
+    <script>
+        // ==========================================
+        // 1. ESTADO GLOBAL, CATÁLOGO ESTÁNDAR Y PRECIOS SGO
+        // ==========================================
+        const DEFAULT_PRICES = {
+            boardWhite: 115000,      // Placa Blanca 18mm (Ref. Easy / distribuidores SGO)
+            boardColor: 156000,      // Placa Color/Madera 18mm (Ref. Hiperplaca / Faplac SGO)
+            boardMdf3: 48000,        // Fondo MDF 3mm Blanco
+            edgeMeter: 980,          // Tapacanto PVC por metro lineal
+            slideStandard: 7500,     // Par corredera telescópica común
+            slidePremium: 13800,     // Par corredera reforzada / cierre suave
+            hingeUnit: 1950,         // Bisagra cazoleta 35mm unidad
+            cutService: 16500,       // Servicio de corte en maderera por placa
+            hardwareKit: 5500,       // Tornillos, minifix, topes
+            marginPct: 40            // Porcentaje mano de obra / ganancia sugerida
+        };
+
+        let prices = { ...DEFAULT_PRICES };
+
+        try {
+            const saved = localStorage.getItem('melamina_sgo_prices_v2');
+            if (saved) {
+                prices = { ...DEFAULT_PRICES, ...JSON.parse(saved) };
+            }
+        } catch (e) {
+            console.warn('No se pudo leer localStorage:', e);
+        }
+
+        const STANDARD_PRESETS = {
+            cocina: [
+                {
+                    id: 'coc-bajomesada',
+                    title: 'Bajo Mesada Estándar',
+                    dims: '80 × 82 × 58 cm',
+                    desc: 'Casco 72cm + zócalo 10cm, 1 cajón cubiertero + 2 puertas',
+                    config: { moduleType: 'bajomesada', width: 800, height: 820, depth: 580, plinth: 100, drawersCount: 1, doorsCount: 2, hasBackPanel: true, colorKey: 'blanco' }
+                },
+                {
+                    id: 'coc-alacena',
+                    title: 'Alacena Colgante',
+                    dims: '80 × 70 × 32 cm',
+                    desc: '2 puertas abatibles + 1 estante interior, sin zócalo',
+                    config: { moduleType: 'puertas', width: 800, height: 700, depth: 320, plinth: 0, drawersCount: 1, doorsCount: 2, hasBackPanel: true, colorKey: 'blanco' }
+                },
+                {
+                    id: 'coc-ollera',
+                    title: 'Cajonera Ollería Cocina',
+                    dims: '60 × 82 × 58 cm',
+                    desc: '3 cajones profundos reforzados + zócalo 10cm',
+                    config: { moduleType: 'cajonera', width: 600, height: 820, depth: 580, plinth: 100, drawersCount: 3, doorsCount: 0, hasBackPanel: true, colorKey: 'blanco' }
+                }
+            ],
+            oficina: [
+                {
+                    id: 'ofi-escritorio',
+                    title: 'Escritorio Operativo Estándar',
+                    dims: '140 × 75 × 60 cm',
+                    desc: 'Altura ergonómica 75cm, laterales melamina y faldón estructural',
+                    config: { moduleType: 'escritorio', width: 1400, height: 750, depth: 600, plinth: 0, drawersCount: 0, doorsCount: 0, hasBackPanel: false, colorKey: 'roble' }
+                },
+                {
+                    id: 'ofi-cajonera',
+                    title: 'Cajonera Bajo Escritorio',
+                    dims: '42 × 60 × 50 cm',
+                    desc: '3 cajones estándar (entra libre debajo de escritorio de 75cm)',
+                    config: { moduleType: 'cajonera', width: 420, height: 600, depth: 500, plinth: 0, drawersCount: 3, doorsCount: 0, hasBackPanel: true, colorKey: 'grafito' }
+                },
+                {
+                    id: 'ofi-biblioteca',
+                    title: 'Biblioteca / Archivador Alto',
+                    dims: '80 × 180 × 35 cm',
+                    desc: 'Profundidad carpetas A4/Oficio, 4 estantes regulables abiertos',
+                    config: { moduleType: 'puertas', width: 800, height: 1800, depth: 350, plinth: 70, drawersCount: 4, doorsCount: 0, hasBackPanel: true, colorKey: 'helsinki' }
+                }
+            ],
+            bano: [
+                {
+                    id: 'ban-vanitory-colg',
+                    title: 'Vanitory Colgante',
+                    dims: '80 × 50 × 45 cm',
+                    desc: '2 cajones amplios (se instala a 82cm del piso)',
+                    config: { moduleType: 'cajonera', width: 800, height: 500, depth: 450, plinth: 0, drawersCount: 2, doorsCount: 0, hasBackPanel: false, colorKey: 'helsinki' }
+                },
+                {
+                    id: 'ban-vanitory-patas',
+                    title: 'Vanitory con Zócalo / Patas',
+                    dims: '60 × 80 × 45 cm',
+                    desc: '2 puertas abatibles + 1 estante interior + zócalo 10cm',
+                    config: { moduleType: 'puertas', width: 600, height: 800, depth: 450, plinth: 100, drawersCount: 1, doorsCount: 2, hasBackPanel: false, colorKey: 'blanco' }
+                },
+                {
+                    id: 'ban-botiquin',
+                    title: 'Botiquín / Espejero Baño',
+                    dims: '60 × 65 × 15 cm',
+                    desc: 'Profundidad reducida 15cm, 1 puerta + 2 estantes internos',
+                    config: { moduleType: 'puertas', width: 600, height: 650, depth: 150, plinth: 0, drawersCount: 2, doorsCount: 1, hasBackPanel: true, colorKey: 'blanco' }
+                }
+            ],
+            dormitorio: [
+                {
+                    id: 'dor-comoda',
+                    title: 'Cómoda / Cajonera Dormitorio',
+                    dims: '80 × 90 × 45 cm',
+                    desc: '4 cajones iguales con correderas telescópicas + zócalo 7cm',
+                    config: { moduleType: 'cajonera', width: 800, height: 900, depth: 450, plinth: 70, drawersCount: 4, doorsCount: 0, hasBackPanel: true, colorKey: 'roble' }
+                },
+                {
+                    id: 'dor-mesaluz',
+                    title: 'Mesa de Luz Estándar',
+                    dims: '45 × 55 × 38 cm',
+                    desc: '2 cajones + zócalo 7cm, altura ideal cama sommier',
+                    config: { moduleType: 'cajonera', width: 450, height: 550, depth: 380, plinth: 70, drawersCount: 2, doorsCount: 0, hasBackPanel: true, colorKey: 'helsinki' }
+                },
+                {
+                    id: 'dor-ropero',
+                    title: 'Módulo Placard / Ropero',
+                    dims: '90 × 200 × 55 cm',
+                    desc: '2 puertas altas + 4 estantes interiores + zócalo 7cm',
+                    config: { moduleType: 'puertas', width: 900, height: 2000, depth: 550, plinth: 70, drawersCount: 4, doorsCount: 2, hasBackPanel: true, colorKey: 'blanco' }
+                }
+            ]
+        };
+
+        const MELAMINE_COLORS = {
+            blanco:   { name: 'Blanco Liso',   hex: 0xf8fafc, isWhite: true,  edgeHex: 0xe2e8f0 },
+            roble:    { name: 'Roble Kendal',  hex: 0xc49a6c, isWhite: false, edgeHex: 0xa67c52 },
+            helsinki: { name: 'Helsinki',      hex: 0xdfd3c3, isWhite: false, edgeHex: 0xc7b8a5 },
+            grafito:  { name: 'Grafito',       hex: 0x475569, isWhite: false, edgeHex: 0x334155 },
+            negro:    { name: 'Negro Mate',    hex: 0x1e293b, isWhite: false, edgeHex: 0x0f172a }
+        };
+
+        const state = {
+            projectName: 'Bajo Mesada Estándar - Cliente SGO',
+            activeCategory: 'cocina',
+            activePresetId: 'coc-bajomesada',
+            moduleType: 'bajomesada', // 'cajonera', 'bajomesada', 'puertas', 'escritorio'
+            width: 800,               // mm
+            height: 820,              // mm
+            depth: 580,               // mm
+            plinth: 100,              // mm (zócalo)
+            thickness: 18,            // mm
+            drawersCount: 1,          // cantidad de cajones o estantes
+            doorsCount: 2,            // cantidad de puertas (en módulo puertas)
+            slideType: 'standard',    // 'standard', 'reinforced', 'softclose'
+            hasBackPanel: true,
+            colorKey: 'blanco',
+            boardSize: '2600x1830',
+            drawersOpen: false,
+            drawerOpenProgress: 0
+        };
+
+        let currentCalculation = {
+            pieces: [],
+            packedBoards: [],
+            totalBoards: 1,
+            mdfBoards: 0,
+            edgeMeters: 0,
+            slideLength: 500,
+            slidesCount: 1,
+            hingesCount: 4,
+            totalMaterialCost: 0,
+            suggestedClientPrice: 0
+        };
+
+        // ==========================================
+        // 2. MOTOR DE CÁLCULO DE CARPINTERÍA Y DESPIECE
+        // ==========================================
+        function getSuggestedSlideLength(depthMm) {
+            const availableDepth = depthMm - 25;
+            const standardLengths = [250, 300, 350, 400, 450, 500, 550, 600];
+            let chosen = 250;
+            for (const len of standardLengths) {
+                if (len <= availableDepth) chosen = len;
+            }
+            return chosen;
+        }
+
+        function calculateHingesPerDoor(doorHeightMm) {
+            if (doorHeightMm <= 900) return 2;
+            if (doorHeightMm <= 1500) return 3;
+            return 4;
+        }
+
+        function calculateFurniture() {
+            const W = state.width;
+            const H = state.height;
+            const D = state.depth;
+            const T = state.thickness;
+            const Z = state.moduleType === 'escritorio' ? 0 : state.plinth;
+            const pieces = [];
+
+            let slidesCount = 0;
+            let hingesCount = 0;
+            const bodyH = H - Z;
+            const innerW = W - (2 * T);
+
+            const hasFronts = (
+                state.moduleType === 'cajonera' ||
+                state.moduleType === 'bajomesada' ||
+                (state.moduleType === 'puertas' && state.doorsCount > 0)
+            );
+            const bodyD = hasFronts ? (D - T) : D;
+            const slideLen = getSuggestedSlideLength(bodyD);
+
+            if (state.moduleType === 'escritorio') {
+                pieces.push({
+                    name: 'Tapa Superior Escritorio',
+                    qty: 1,
+                    length: W,
+                    width: D,
+                    thickness: T,
+                    material: 'Melamina',
+                    edge: { L1: true, L2: true, A1: true, A2: true }
+                });
+
+                const legH = H - T;
+                const legD = D - 20;
+                pieces.push({
+                    name: 'Lateral / Pata Escritorio',
+                    qty: 2,
+                    length: legH,
+                    width: legD,
+                    thickness: T,
+                    material: 'Melamina',
+                    edge: { L1: true, L2: true, A1: true, A2: false }
+                });
+
+                const apronH = Math.min(320, Math.round(legH * 0.45));
+                pieces.push({
+                    name: 'Faldón Estructural Trasero',
+                    qty: 1,
+                    length: innerW,
+                    width: apronH,
+                    thickness: T,
+                    material: 'Melamina',
+                    edge: { L1: true, L2: true, A1: false, A2: false }
+                });
+
+            } else {
+                pieces.push({
+                    name: 'Lateral Izq/Der',
+                    qty: 2,
+                    length: bodyH,
+                    width: bodyD,
+                    thickness: T,
+                    material: 'Melamina',
+                    edge: { L1: true, L2: false, A1: true, A2: false }
+                });
+
+                pieces.push({
+                    name: 'Base y Techo (Entre laterales)',
+                    qty: 2,
+                    length: innerW,
+                    width: bodyD,
+                    thickness: T,
+                    material: 'Melamina',
+                    edge: { L1: true, L2: false, A1: false, A2: false }
+                });
+
+                if (Z > 0) {
+                    pieces.push({
+                        name: 'Zócalo Frontal y Trasero',
+                        qty: 2,
+                        length: innerW,
+                        width: Z,
+                        thickness: T,
+                        material: 'Melamina',
+                        edge: { L1: true, L2: false, A1: false, A2: false }
+                    });
+                }
+
+                if (state.moduleType === 'cajonera') {
+                    const count = state.drawersCount;
+                    slidesCount = count;
+                    const gap = 3;
+                    const totalGaps = (count + 1) * gap;
+                    const frontH = Math.floor((bodyH - totalGaps) / count);
+                    const frontW = W - (2 * gap);
+
+                    pieces.push({
+                        name: 'Frente de Cajón',
+                        qty: count,
+                        length: frontW,
+                        width: frontH,
+                        thickness: T,
+                        material: 'Melamina',
+                        edge: { L1: true, L2: true, A1: true, A2: true }
+                    });
+
+                    const drawerOuterW = Math.round(innerW - 25.4);
+                    const drawerInnerW = drawerOuterW - (2 * T);
+                    const drawerSideH = Math.max(65, Math.min(frontH - 35, 180));
+
+                    pieces.push({
+                        name: 'Lateral de Cajón',
+                        qty: count * 2,
+                        length: slideLen,
+                        width: drawerSideH,
+                        thickness: T,
+                        material: 'Melamina',
+                        edge: { L1: true, L2: false, A1: false, A2: false }
+                    });
+
+                    pieces.push({
+                        name: 'Contrafrente / Frente Int. Cajón',
+                        qty: count * 2,
+                        length: drawerInnerW,
+                        width: drawerSideH,
+                        thickness: T,
+                        material: 'Melamina',
+                        edge: { L1: true, L2: false, A1: false, A2: false }
+                    });
+
+                    pieces.push({
+                        name: 'Fondo de Cajón (MDF 3mm)',
+                        qty: count,
+                        length: slideLen - 4,
+                        width: drawerOuterW - 4,
+                        thickness: 3,
+                        material: 'MDF 3mm',
+                        edge: { L1: false, L2: false, A1: false, A2: false }
+                    });
+
+                } else if (state.moduleType === 'bajomesada') {
+                    const countDrawers = Math.min(state.drawersCount, 2);
+                    slidesCount = countDrawers;
+                    const gap = 3;
+                    const drawerZoneH = countDrawers > 0 ? (countDrawers * 155) : 0;
+                    const doorsZoneH = bodyH - drawerZoneH - (gap * (countDrawers + 2));
+
+                    if (countDrawers > 0) {
+                        const frontH = Math.floor((drawerZoneH - (gap * (countDrawers + 1))) / countDrawers);
+                        const frontW = W - (2 * gap);
+
+                        pieces.push({
+                            name: 'Frente Cajón Superior',
+                            qty: countDrawers,
+                            length: frontW,
+                            width: frontH,
+                            thickness: T,
+                            material: 'Melamina',
+                            edge: { L1: true, L2: true, A1: true, A2: true }
+                        });
+
+                        pieces.push({
+                            name: 'Travesaño Divisor Cajones',
+                            qty: 1,
+                            length: innerW,
+                            width: 100,
+                            thickness: T,
+                            material: 'Melamina',
+                            edge: { L1: true, L2: false, A1: false, A2: false }
+                        });
+
+                        const drawerOuterW = Math.round(innerW - 25.4);
+                        const drawerInnerW = drawerOuterW - (2 * T);
+                        const drawerSideH = Math.max(65, frontH - 35);
+
+                        pieces.push({
+                            name: 'Lateral de Cajón',
+                            qty: countDrawers * 2,
+                            length: slideLen,
+                            width: drawerSideH,
+                            thickness: T,
+                            material: 'Melamina',
+                            edge: { L1: true, L2: false, A1: false, A2: false }
+                        });
+
+                        pieces.push({
+                            name: 'Contrafrente / Frente Int. Cajón',
+                            qty: countDrawers * 2,
+                            length: drawerInnerW,
+                            width: drawerSideH,
+                            thickness: T,
+                            material: 'Melamina',
+                            edge: { L1: true, L2: false, A1: false, A2: false }
+                        });
+
+                        pieces.push({
+                            name: 'Fondo de Cajón (MDF 3mm)',
+                            qty: countDrawers,
+                            length: slideLen - 4,
+                            width: drawerOuterW - 4,
+                            thickness: 3,
+                            material: 'MDF 3mm',
+                            edge: { L1: false, L2: false, A1: false, A2: false }
+                        });
+                    }
+
+                    const doorW = Math.floor((W - (3 * gap)) / 2);
+                    pieces.push({
+                        name: 'Puerta Inferior',
+                        qty: 2,
+                        length: doorsZoneH,
+                        width: doorW,
+                        thickness: T,
+                        material: 'Melamina',
+                        edge: { L1: true, L2: true, A1: true, A2: true }
+                    });
+                    hingesCount = 2 * calculateHingesPerDoor(doorsZoneH);
+
+                    pieces.push({
+                        name: 'Estante Interior',
+                        qty: 1,
+                        length: innerW - 2,
+                        width: bodyD - 30,
+                        thickness: T,
+                        material: 'Melamina',
+                        edge: { L1: true, L2: false, A1: false, A2: false }
+                    });
+
+                } else if (state.moduleType === 'puertas') {
+                    const shelvesCount = state.drawersCount;
+                    const doorsCount = state.doorsCount;
+                    const gap = 3;
+
+                    if (shelvesCount > 0) {
+                        pieces.push({
+                            name: 'Estante Interior',
+                            qty: shelvesCount,
+                            length: innerW - 2,
+                            width: doorsCount > 0 ? (bodyD - 25) : (bodyD - 5),
+                            thickness: T,
+                            material: 'Melamina',
+                            edge: { L1: true, L2: false, A1: false, A2: false }
+                        });
+                    }
+
+                    if (doorsCount > 0) {
+                        const doorH = bodyH - (2 * gap);
+                        const doorW = doorsCount === 1
+                            ? (W - (2 * gap))
+                            : Math.floor((W - (3 * gap)) / 2);
+
+                        pieces.push({
+                            name: doorsCount === 1 ? 'Puerta Abatible' : 'Puerta Abatible (Par)',
+                            qty: doorsCount,
+                            length: doorH,
+                            width: doorW,
+                            thickness: T,
+                            material: 'Melamina',
+                            edge: { L1: true, L2: true, A1: true, A2: true }
+                        });
+                        hingesCount = doorsCount * calculateHingesPerDoor(doorH);
+                    }
+                }
+
+                if (state.hasBackPanel) {
+                    pieces.push({
+                        name: 'Fondo Trasero Mueble (MDF 3mm)',
+                        qty: 1,
+                        length: bodyH - 4,
+                        width: W - 4,
+                        thickness: 3,
+                        material: 'MDF 3mm',
+                        edge: { L1: false, L2: false, A1: false, A2: false }
+                    });
+                }
+            }
+
+            let rawEdgeMm = 0;
+            pieces.forEach(p => {
+                if (p.material === 'Melamina') {
+                    let perPiece = 0;
+                    if (p.edge.L1) perPiece += p.length;
+                    if (p.edge.L2) perPiece += p.length;
+                    if (p.edge.A1) perPiece += p.width;
+                    if (p.edge.A2) perPiece += p.width;
+                    rawEdgeMm += perPiece * p.qty;
+                }
+            });
+            const edgeMeters = Math.ceil((rawEdgeMm / 1000) * 1.10 * 10) / 10;
+
+            const [bLenStr, bWidStr] = state.boardSize.split('x');
+            const boardL = parseInt(bLenStr, 10);
+            const boardW = parseInt(bWidStr, 10);
+
+            const melamineItems = [];
+            const mdfItems = [];
+            pieces.forEach(p => {
+                for (let i = 0; i < p.qty; i++) {
+                    const item = { name: p.name, l: p.length, w: p.width };
+                    if (p.material === 'Melamina') melamineItems.push(item);
+                    else mdfItems.push(item);
+                }
+            });
+
+            const packedMelamine = packRectangles2D(melamineItems, boardL, boardW, 4);
+            const packedMdf = mdfItems.length > 0 ? packRectangles2D(mdfItems, 2600, 1830, 4) : [];
+
+            const isWhite = MELAMINE_COLORS[state.colorKey].isWhite;
+            const unitBoardPrice = isWhite ? prices.boardWhite : prices.boardColor;
+            const totalMelamineBoards = Math.max(1, packedMelamine.length);
+            const totalMdfBoards = packedMdf.length;
+
+            const costBoards = totalMelamineBoards * unitBoardPrice;
+            const costMdf = totalMdfBoards * prices.boardMdf3;
+            const costEdge = Math.round(edgeMeters * prices.edgeMeter);
+
+            const unitSlidePrice = state.slideType === 'standard' ? prices.slideStandard : prices.slidePremium;
+            const costSlides = slidesCount * unitSlidePrice;
+            const costHinges = hingesCount * prices.hingeUnit;
+            const costHardware = prices.hardwareKit + costHinges;
+
+            const totalBoardsForCutting = totalMelamineBoards + totalMdfBoards;
+            const costCutting = totalBoardsForCutting * prices.cutService;
+
+            const totalMaterialCost = costBoards + costMdf + costEdge + costSlides + costHardware + costCutting;
+            const suggestedClientPrice = Math.round(totalMaterialCost * (1 + (prices.marginPct / 100)));
+
+            currentCalculation = {
+                pieces,
+                packedBoards: packedMelamine,
+                boardL,
+                boardW,
+                totalBoards: totalMelamineBoards,
+                mdfBoards: totalMdfBoards,
+                edgeMeters,
+                slideLength: slideLen,
+                slidesCount,
+                hingesCount,
+                costBoards,
+                costMdf,
+                costEdge,
+                costSlides,
+                costHinges,
+                costHardware,
+                costCutting,
+                totalMaterialCost,
+                suggestedClientPrice
+            };
+
+            renderUI();
+            rebuild3DFurniture();
+            if (!document.getElementById('print-modal').classList.contains('hidden')) {
+                renderPrintSheet();
+            }
+        }
+
+        function packRectangles2D(items, binW, binH, kerf = 4) {
+            const sorted = [...items].sort((a, b) => Math.max(b.l, b.w) - Math.max(a.l, a.w));
+            const bins = [];
+
+            sorted.forEach(item => {
+                let placed = false;
+
+                for (let b = 0; b < bins.length; b++) {
+                    const bin = bins[b];
+                    for (let s = 0; s < bin.shelves.length; s++) {
+                        const shelf = bin.shelves[s];
+                        const orientations = [
+                            { w: item.l, h: item.w, rotated: false },
+                            { w: item.w, h: item.l, rotated: true }
+                        ];
+
+                        for (const ori of orientations) {
+                            if (ori.h <= shelf.height && (shelf.usedW + ori.w + kerf) <= binW) {
+                                bin.rects.push({
+                                    x: shelf.usedW,
+                                    y: shelf.y,
+                                    w: ori.w,
+                                    h: ori.h,
+                                    name: item.name,
+                                    origL: item.l,
+                                    origW: item.w,
+                                    rotated: ori.rotated
+                                });
+                                shelf.usedW += ori.w + kerf;
+                                placed = true;
+                                break;
+                            }
+                        }
+                        if (placed) break;
+                    }
+                    if (placed) break;
+
+                    const nextY = bin.shelves.reduce((acc, s) => acc + s.height + kerf, 0);
+                    const orientations = [
+                        { w: item.l, h: item.w, rotated: false },
+                        { w: item.w, h: item.l, rotated: true }
+                    ];
+                    orientations.sort((a, b) => a.h - b.h);
+
+                    for (const ori of orientations) {
+                        if (ori.w <= binW && (nextY + ori.h) <= binH) {
+                            bin.shelves.push({
+                                y: nextY,
+                                height: ori.h,
+                                usedW: ori.w + kerf
+                            });
+                            bin.rects.push({
+                                x: 0,
+                                y: nextY,
+                                w: ori.w,
+                                h: ori.h,
+                                name: item.name,
+                                origL: item.l,
+                                origW: item.w,
+                                rotated: ori.rotated
+                            });
+                            placed = true;
+                            break;
+                        }
+                    }
+                    if (placed) break;
+                }
+
+                if (!placed) {
+                    const ori = (item.l <= binW && item.w <= binH)
+                        ? { w: item.l, h: item.w, rotated: false }
+                        : { w: item.w, h: item.l, rotated: true };
+
+                    bins.push({
+                        shelves: [{ y: 0, height: ori.h, usedW: ori.w + kerf }],
+                        rects: [{
+                            x: 0,
+                            y: 0,
+                            w: ori.w,
+                            h: ori.h,
+                            name: item.name,
+                            origL: item.l,
+                            origW: item.w,
+                            rotated: ori.rotated
+                        }]
+                    });
+                }
+            });
+
+            return bins;
+        }
+
+        // ==========================================
+        // 3. ACTUALIZACIÓN DE INTERFAZ (UI) E IMPRESIÓN A4
+        // ==========================================
+        function formatARS(num) {
+            return '$ ' + Math.round(num).toLocaleString('es-AR');
+        }
+
+        function renderUI() {
+            const c = currentCalculation;
+
+            document.getElementById('header-cost').textContent = formatARS(c.totalMaterialCost);
+            document.getElementById('kpi-total-cost').textContent = formatARS(c.totalMaterialCost);
+            document.getElementById('kpi-client-price').textContent = formatARS(c.suggestedClientPrice);
+            document.getElementById('kpi-margin-label').textContent = `Incluye ${prices.marginPct}% mano de obra / ganancia`;
+
+            document.getElementById('kpi-boards-summary').textContent = `• ${c.totalBoards} placa${c.totalBoards > 1 ? 's' : ''} melamina ${state.thickness}mm` + (c.mdfBoards > 0 ? ` + ${c.mdfBoards} fondo 3mm` : '');
+            
+            let hardwareLine = '• Estructura sin correderas ni bisagras';
+            if (c.slidesCount > 0 && c.hingesCount > 0) {
+                hardwareLine = `• ${c.slidesCount} par corredera ${c.slideLength / 10}cm + ${c.hingesCount} bisagras`;
+            } else if (c.slidesCount > 0) {
+                hardwareLine = `• ${c.slidesCount} par${c.slidesCount > 1 ? 'es' : ''} corredera telescópica ${c.slideLength / 10} cm`;
+            } else if (c.hingesCount > 0) {
+                hardwareLine = `• ${c.hingesCount} bisagras cazoleta 35mm`;
+            }
+            document.getElementById('kpi-slides-summary').textContent = hardwareLine;
+            document.getElementById('kpi-edge-summary').textContent = `• ${c.edgeMeters} m tapacanto PVC (c/ margen)`;
+
+            const totalPieces = c.pieces.reduce((sum, p) => sum + p.qty, 0);
+            document.getElementById('badge-pieces-count').textContent = totalPieces;
+            document.getElementById('badge-boards-count').textContent = c.totalBoards;
+            document.getElementById('badge-slide-length').textContent = `${c.slideLength} mm (${c.slideLength / 10} cm)`;
+            document.getElementById('viewer-dims-label').textContent = `${state.width / 10} × ${state.height / 10} × ${state.depth / 10} cm`;
+
+            const isWhite = MELAMINE_COLORS[state.colorKey].isWhite;
+            const boardLabel = isWhite ? `Placa Melamina Blanca ${state.thickness}mm` : `Placa Melamina ${MELAMINE_COLORS[state.colorKey].name} ${state.thickness}mm`;
+            const unitBoardPrice = isWhite ? prices.boardWhite : prices.boardColor;
+
+            let budgetRows = `
+                <tr>
+                    <td class="py-2.5 px-3 font-medium text-slate-800">${boardLabel} <span class="text-xs text-slate-400">(${c.boardL}x${c.boardW}mm)</span></td>
+                    <td class="py-2.5 px-3 text-center font-semibold">${c.totalBoards} un.</td>
+                    <td class="py-2.5 px-3 text-right text-slate-600">${formatARS(unitBoardPrice)}</td>
+                    <td class="py-2.5 px-3 text-right font-bold text-slate-900">${formatARS(c.costBoards)}</td>
+                </tr>
+            `;
+
+            if (c.mdfBoards > 0) {
+                budgetRows += `
+                    <tr>
+                        <td class="py-2.5 px-3 font-medium text-slate-800">Placa Fondo Fibrofácil MDF 3mm</td>
+                        <td class="py-2.5 px-3 text-center font-semibold">${c.mdfBoards} un.</td>
+                        <td class="py-2.5 px-3 text-right text-slate-600">${formatARS(prices.boardMdf3)}</td>
+                        <td class="py-2.5 px-3 text-right font-bold text-slate-900">${formatARS(c.costMdf)}</td>
+                    </tr>
+                `;
+            }
+
+            budgetRows += `
+                <tr>
+                    <td class="py-2.5 px-3 font-medium text-slate-800">Tapacanto PVC 0.45mm (al tono)</td>
+                    <td class="py-2.5 px-3 text-center font-semibold">${c.edgeMeters} m</td>
+                    <td class="py-2.5 px-3 text-right text-slate-600">${formatARS(prices.edgeMeter)}</td>
+                    <td class="py-2.5 px-3 text-right font-bold text-slate-900">${formatARS(c.costEdge)}</td>
+                </tr>
+            `;
+
+            if (c.slidesCount > 0) {
+                const unitSlide = state.slideType === 'standard' ? prices.slideStandard : prices.slidePremium;
+                const slideDesc = state.slideType === 'standard' ? 'Estándar' : (state.slideType === 'reinforced' ? 'Reforzada' : 'Cierre Suave');
+                budgetRows += `
+                    <tr>
+                        <td class="py-2.5 px-3 font-medium text-slate-800">Correderas Telescópicas ${slideDesc} (${c.slideLength / 10} cm)</td>
+                        <td class="py-2.5 px-3 text-center font-semibold">${c.slidesCount} pares</td>
+                        <td class="py-2.5 px-3 text-right text-slate-600">${formatARS(unitSlide)}</td>
+                        <td class="py-2.5 px-3 text-right font-bold text-slate-900">${formatARS(c.costSlides)}</td>
+                    </tr>
+                `;
+            }
+
+            if (c.hingesCount > 0) {
+                budgetRows += `
+                    <tr>
+                        <td class="py-2.5 px-3 font-medium text-slate-800">Bisagras Cazoleta 35mm (rectas/curvas)</td>
+                        <td class="py-2.5 px-3 text-center font-semibold">${c.hingesCount} un.</td>
+                        <td class="py-2.5 px-3 text-right text-slate-600">${formatARS(prices.hingeUnit)}</td>
+                        <td class="py-2.5 px-3 text-right font-bold text-slate-900">${formatARS(c.costHinges)}</td>
+                    </tr>
+                `;
+            }
+
+            budgetRows += `
+                <tr>
+                    <td class="py-2.5 px-3 font-medium text-slate-800">Servicio de Corte y Pegado de Cantos en Maderera</td>
+                    <td class="py-2.5 px-3 text-center font-semibold">${c.totalBoards + c.mdfBoards} placas</td>
+                    <td class="py-2.5 px-3 text-right text-slate-600">${formatARS(prices.cutService)}</td>
+                    <td class="py-2.5 px-3 text-right font-bold text-slate-900">${formatARS(c.costCutting)}</td>
+                </tr>
+                <tr>
+                    <td class="py-2.5 px-3 font-medium text-slate-800">Kit Tornillos, Tarugos, Topes y Escuadras</td>
+                    <td class="py-2.5 px-3 text-center font-semibold">1 kit</td>
+                    <td class="py-2.5 px-3 text-right text-slate-600">${formatARS(prices.hardwareKit)}</td>
+                    <td class="py-2.5 px-3 text-right font-bold text-slate-900">${formatARS(prices.hardwareKit)}</td>
+                </tr>
+                <tr class="bg-slate-900 text-white">
+                    <td colspan="3" class="py-3 px-3 font-bold text-right uppercase text-xs tracking-wider">Total Costo Materiales y Cortes:</td>
+                    <td class="py-3 px-3 text-right font-bold text-base text-emerald-400">${formatARS(c.totalMaterialCost)}</td>
+                </tr>
+            `;
+            document.getElementById('budget-table-body').innerHTML = budgetRows;
+
+            let cutRows = '';
+            c.pieces.forEach(p => {
+                const edges = [];
+                if (p.edge.L1) edges.push('L1');
+                if (p.edge.L2) edges.push('L2');
+                if (p.edge.A1) edges.push('A1');
+                if (p.edge.A2) edges.push('A2');
+                const edgeBadge = edges.length > 0
+                    ? `<span class="bg-amber-100 text-amber-800 font-bold px-2 py-0.5 rounded text-[11px]">${edges.join(', ')}</span>`
+                    : `<span class="text-slate-400 text-[11px]">Sin canto</span>`;
+
+                const matBadge = p.material === 'Melamina'
+                    ? `<span class="text-slate-700 font-medium">Melamina ${p.thickness}mm</span>`
+                    : `<span class="text-blue-700 font-medium">MDF 3mm</span>`;
+
+                cutRows += `
+                    <tr class="hover:bg-slate-50">
+                        <td class="py-2.5 px-3 font-semibold text-slate-800">${p.name}</td>
+                        <td class="py-2.5 px-3 text-center font-bold text-slate-900">${p.qty}</td>
+                        <td class="py-2.5 px-3 text-right font-mono font-bold text-slate-800">${p.length}</td>
+                        <td class="py-2.5 px-3 text-right font-mono font-bold text-slate-800">${p.width}</td>
+                        <td class="py-2.5 px-3 text-center">${matBadge}</td>
+                        <td class="py-2.5 px-3 text-center">${edgeBadge}</td>
+                    </tr>
+                `;
+            });
+            document.getElementById('cutlist-table-body').innerHTML = cutRows;
+
+            renderBoardsSVG();
+        }
+
+        function buildBoardsSVGList() {
+            const c = currentCalculation;
+            let html = '';
+            c.packedBoards.forEach((board, idx) => {
+                let rectsSVG = '';
+                board.rects.forEach((r, rIdx) => {
+                    const fill = rIdx % 2 === 0 ? '#fef3c7' : '#fde68a';
+                    const fontSize = Math.min(48, Math.max(24, Math.min(r.w, r.h) * 0.16));
+                    rectsSVG += `
+                        <g>
+                            <rect x="${r.x}" y="${r.y}" width="${r.w}" height="${r.h}" fill="${fill}" stroke="#b45309" stroke-width="4" />
+                            <text x="${r.x + r.w / 2}" y="${r.y + r.h / 2}" font-size="${fontSize}" font-family="Inter, sans-serif" font-weight="700" fill="#78350f" text-anchor="middle" dominant-baseline="middle">
+                                ${r.origL}×${r.origW}
+                            </text>
+                        </g>
+                    `;
+                });
+
+                html += `
+                    <div class="border border-slate-200 rounded-xl p-3 bg-white print-break-avoid">
+                        <div class="flex justify-between items-center text-xs font-bold text-slate-700 mb-2">
+                            <span>Placa #${idx + 1} (${c.boardL} × ${c.boardW} mm)</span>
+                            <span class="text-slate-400 font-normal">${board.rects.length} piezas ubicadas</span>
+                        </div>
+                        <div class="w-full overflow-hidden rounded-lg border-2 border-slate-400 bg-slate-100">
+                            <svg viewBox="0 0 ${c.boardL} ${c.boardW}" class="w-full h-auto block">
+                                ${rectsSVG}
+                            </svg>
+                        </div>
+                    </div>
+                `;
+            });
+            return html;
+        }
+
+        function renderBoardsSVG() {
+            const c = currentCalculation;
+            const container = document.getElementById('boards-visual-container');
+            const boardArea = c.boardL * c.boardW;
+            let usedArea = 0;
+
+            c.packedBoards.forEach(b => {
+                b.rects.forEach(r => {
+                    usedArea += r.w * r.h;
+                });
+            });
+
+            const totalAvailableArea = boardArea * c.packedBoards.length;
+            const efficiencyPct = Math.min(99, Math.round((usedArea / totalAvailableArea) * 100));
+            const wastePct = 100 - efficiencyPct;
+
+            document.getElementById('opt-boards-needed').textContent = `${c.packedBoards.length} placa${c.packedBoards.length > 1 ? 's' : ''}`;
+            document.getElementById('opt-efficiency').textContent = `${efficiencyPct}%`;
+            document.getElementById('opt-waste').textContent = `${wastePct}%`;
+
+            container.innerHTML = buildBoardsSVGList();
+        }
+
+        // ==========================================
+        // FUNCIONES DE VISTA PREVIA E IMPRESIÓN A4
+        // ==========================================
+        function openPrintModal() {
+            document.getElementById('print-project-name').value = state.projectName;
+            renderPrintSheet();
+            document.getElementById('print-modal').classList.remove('hidden');
+            document.body.classList.add('printing-active');
+            lucide.createIcons();
+        }
+
+        function closePrintModal() {
+            document.getElementById('print-modal').classList.add('hidden');
+            document.body.classList.remove('printing-active');
+        }
+
+        function syncProjectName(val) {
+            state.projectName = val;
+        }
+
+        function buildTechnicalSchematicSVG() {
+            const W = state.width;
+            const H = state.height;
+            const D = state.depth;
+            const T = state.thickness;
+            const Z = state.moduleType === 'escritorio' ? 0 : state.plinth;
+
+            // Vista Frente + Vista Perfil en SVG limpio
+            const frontBoxW = 360;
+            const sideBoxW = 180;
+            const svgW = 620;
+            const svgH = 210;
+
+            const maxDim = Math.max(H, W, D, 400);
+            const scale = 140 / maxDim;
+
+            const fW = Math.max(40, W * scale);
+            const fH = Math.max(40, H * scale);
+            const fX = 45 + (frontBoxW - fW) / 2;
+            const fY = 25 + (145 - fH) / 2;
+
+            const sW = Math.max(25, D * scale);
+            const sH = fH;
+            const sX = 425 + (sideBoxW - sW) / 2;
+            const sY = fY;
+
+            let interiorLines = '';
+            if (state.moduleType === 'cajonera' || state.moduleType === 'bajomesada') {
+                const count = state.moduleType === 'cajonera' ? state.drawersCount : Math.min(state.drawersCount, 2);
+                const bodyHpx = (H - Z) * scale;
+                const zoneHpx = state.moduleType === 'cajonera' ? bodyHpx : (count * 155 * scale);
+                const step = zoneHpx / Math.max(1, count);
+                for (let i = 1; i < count; i++) {
+                    const yLine = fY + i * step;
+                    interiorLines += `<line x1="${fX + 3}" y1="${yLine}" x2="${fX + fW - 3}" y2="${yLine}" stroke="#64748b" stroke-width="1.2" />`;
+                }
+                if (state.moduleType === 'bajomesada') {
+                    const divY = fY + zoneHpx;
+                    interiorLines += `<line x1="${fX + 2}" y1="${divY}" x2="${fX + fW - 2}" y2="${divY}" stroke="#0f172a" stroke-width="1.5" />`;
+                    interiorLines += `<line x1="${fX + fW / 2}" y1="${divY}" x2="${fX + fW / 2}" y2="${fY + bodyHpx}" stroke="#64748b" stroke-width="1.2" />`;
+                }
+            } else if (state.moduleType === 'puertas') {
+                if (state.doorsCount === 2) {
+                    interiorLines += `<line x1="${fX + fW / 2}" y1="${fY + 4}" x2="${fX + fW / 2}" y2="${fY + fH - (Z * scale) - 4}" stroke="#64748b" stroke-width="1.2" stroke-dasharray="4,2" />`;
+                }
+            }
+
+            const zPx = Z * scale;
+            const plinthLine = Z > 0
+                ? `<line x1="${fX + 2}" y1="${fY + fH - zPx}" x2="${fX + fW - 2}" y2="${fY + fH - zPx}" stroke="#d97706" stroke-width="1.5" stroke-dasharray="3,2" />`
+                : '';
+
+            return `
+                <svg viewBox="0 0 ${svgW} ${svgH}" class="w-full h-auto block">
+                    <!-- Etiquetas de vista -->
+                    <text x="${fX + fW / 2}" y="15" font-size="11" font-weight="700" fill="#334155" text-anchor="middle">VISTA FRONTAL</text>
+                    <text x="${sX + sW / 2}" y="15" font-size="11" font-weight="700" fill="#334155" text-anchor="middle">VISTA PERFIL</text>
+
+                    <!-- Rectángulo Frente -->
+                    <rect x="${fX}" y="${fY}" width="${fW}" height="${fH}" fill="#fffbeb" stroke="#0f172a" stroke-width="2" />
+                    ${plinthLine}
+                    ${interiorLines}
+
+                    <!-- Cota Ancho -->
+                    <line x1="${fX}" y1="${fY + fH + 14}" x2="${fX + fW}" y2="${fY + fH + 14}" stroke="#0f172a" stroke-width="1" />
+                    <text x="${fX + fW / 2}" y="${fY + fH + 26}" font-size="11" font-weight="700" fill="#0f172a" text-anchor="middle">${W} mm (${W / 10} cm)</text>
+
+                    <!-- Cota Alto -->
+                    <line x1="${fX - 10}" y1="${fY}" x2="${fX - 10}" y2="${fY + fH}" stroke="#0f172a" stroke-width="1" />
+                    <text x="${fX - 15}" y="${fY + fH / 2}" font-size="11" font-weight="700" fill="#0f172a" text-anchor="end" dominant-baseline="middle">${H} mm</text>
+
+                    <!-- Rectángulo Perfil -->
+                    <rect x="${sX}" y="${sY}" width="${sW}" height="${sH}" fill="#f1f5f9" stroke="#0f172a" stroke-width="2" />
+                    <rect x="${sX}" y="${sY}" width="${Math.max(3, T * scale)}" height="${sH}" fill="#cbd5e1" />
+
+                    <!-- Cota Profundidad -->
+                    <line x1="${sX}" y1="${sY + sH + 14}" x2="${sX + sW}" y2="${sY + sH + 14}" stroke="#0f172a" stroke-width="1" />
+                    <text x="${sX + sW / 2}" y="${sY + sH + 26}" font-size="11" font-weight="700" fill="#0f172a" text-anchor="middle">Prof: ${D} mm (${D / 10} cm)</text>
+                </svg>
+            `;
+        }
+
+        function renderPrintSheet() {
+            const c = currentCalculation;
+            const now = new Date();
+            document.getElementById('print-date').textContent = now.toLocaleDateString('es-AR');
+            document.getElementById('print-dims').textContent = `${state.width} × ${state.height} × ${state.depth} mm (${state.width / 10} × ${state.height / 10} × ${state.depth / 10} cm)`;
+            document.getElementById('print-finish').textContent = `${MELAMINE_COLORS[state.colorKey].name} • ${state.thickness} mm`;
+
+            document.getElementById('print-schematic-container').innerHTML = buildTechnicalSchematicSVG();
+
+            let printRows = '';
+            c.pieces.forEach(p => {
+                const edges = [];
+                if (p.edge.L1) edges.push('L1');
+                if (p.edge.L2) edges.push('L2');
+                if (p.edge.A1) edges.push('A1');
+                if (p.edge.A2) edges.push('A2');
+                const edgeStr = edges.length > 0 ? edges.join(', ') : '—';
+
+                printRows += `
+                    <tr>
+                        <td class="py-1.5 px-2.5 font-semibold text-slate-900">${p.name}</td>
+                        <td class="py-1.5 px-2.5 text-center font-bold">${p.qty}</td>
+                        <td class="py-1.5 px-2.5 text-right font-mono font-bold">${p.length}</td>
+                        <td class="py-1.5 px-2.5 text-right font-mono font-bold">${p.width}</td>
+                        <td class="py-1.5 px-2.5 text-center">${p.material === 'Melamina' ? `Melamina ${p.thickness}mm` : 'MDF 3mm'}</td>
+                        <td class="py-1.5 px-2.5 text-center font-semibold text-amber-800">${edgeStr}</td>
+                    </tr>
+                `;
+            });
+            document.getElementById('print-cutlist-body').innerHTML = printRows;
+
+            document.getElementById('print-boards-container').innerHTML = buildBoardsSVGList();
+
+            let hwItems = `
+                <li>• <strong>Tableros:</strong> ${c.totalBoards} placa(s) Melamina ${state.thickness}mm (${c.boardL}×${c.boardW}mm)` + (c.mdfBoards > 0 ? ` + ${c.mdfBoards} fondo MDF 3mm` : '') + `</li>
+                <li>• <strong>Tapacanto PVC:</strong> ${c.edgeMeters} metros lineales (incluye 10% margen)</li>
+            `;
+            if (c.slidesCount > 0) {
+                hwItems += `<li>• <strong>Correderas Telescópicas:</strong> ${c.slidesCount} par(es) de ${c.slideLength / 10} cm (luz 12,7 mm/lado)</li>`;
+            }
+            if (c.hingesCount > 0) {
+                hwItems += `<li>• <strong>Bisagras Cazoleta 35mm:</strong> ${c.hingesCount} unidad(es)</li>`;
+            }
+            hwItems += `<li>• <strong>Fijación:</strong> Tornillos soberbios, tarugos y escuadras / topes</li>`;
+            document.getElementById('print-hardware-list').innerHTML = hwItems;
+
+            const includePrices = document.getElementById('print-include-prices').checked;
+            const budgetBox = document.getElementById('print-budget-box');
+            if (includePrices) {
+                budgetBox.classList.remove('hidden');
+                document.getElementById('print-budget-summary').innerHTML = `
+                    <div class="flex justify-between"><span>Placas y Tapacantos:</span><span class="font-semibold">${formatARS(c.costBoards + c.costMdf + c.costEdge)}</span></div>
+                    <div class="flex justify-between"><span>Herrajes (correderas/bisagras/kit):</span><span class="font-semibold">${formatARS(c.costSlides + c.costHardware)}</span></div>
+                    <div class="flex justify-between"><span>Servicio de corte en maderera:</span><span class="font-semibold">${formatARS(c.costCutting)}</span></div>
+                    <div class="flex justify-between border-t border-amber-300 pt-1.5 mt-1 font-bold text-slate-900"><span>Costo Materiales + Corte:</span><span>${formatARS(c.totalMaterialCost)}</span></div>
+                    <div class="flex justify-between font-extrabold text-sm text-amber-900 pt-0.5"><span>Precio Sugerido (${prices.marginPct}%):</span><span>${formatARS(c.suggestedClientPrice)}</span></div>
+                `;
+            } else {
+                budgetBox.classList.add('hidden');
+            }
+        }
+
+        // ==========================================
+        // 4. CONTROLES DE INTERFAZ Y EVENTOS
+        // ==========================================
+        function toggleStandardsModal(show) {
+            const modal = document.getElementById('standards-modal');
+            if (show) modal.classList.remove('hidden');
+            else modal.classList.add('hidden');
+        }
+
+        function selectCategory(catKey) {
+            state.activeCategory = catKey;
+            document.querySelectorAll('.cat-btn').forEach(btn => {
+                btn.className = 'cat-btn py-1.5 px-2 rounded-lg text-xs font-medium text-slate-600 hover:text-slate-900 transition';
+            });
+            const activeBtn = document.getElementById(`cat-btn-${catKey}`);
+            if (activeBtn) {
+                activeBtn.className = 'cat-btn py-1.5 px-2 rounded-lg text-xs font-bold bg-white text-amber-700 shadow-sm transition';
+            }
+            renderPresetsList();
+        }
+
+        function renderPresetsList() {
+            const container = document.getElementById('presets-container');
+            const list = STANDARD_PRESETS[state.activeCategory] || [];
+            container.innerHTML = list.map(preset => {
+                const isSelected = state.activePresetId === preset.id;
+                const borderClass = isSelected
+                    ? 'border-amber-500 bg-amber-50/70 ring-1 ring-amber-500/30'
+                    : 'border-slate-200 hover:border-amber-300 hover:bg-slate-50';
+                return `
+                    <button onclick="applyPreset('${preset.id}')" class="text-left p-2.5 rounded-xl border ${borderClass} transition flex items-start justify-between gap-2">
+                        <div>
+                            <div class="font-bold text-xs text-slate-800">${preset.title}</div>
+                            <div class="text-[11px] text-slate-500 mt-0.5 leading-snug">${preset.desc}</div>
+                        </div>
+                        <span class="shrink-0 text-[11px] font-bold bg-white text-amber-800 border border-amber-200 px-2 py-0.5 rounded-md">
+                            ${preset.dims}
+                        </span>
+                    </button>
+                `;
+            }).join('');
+        }
+
+        function applyPreset(presetId) {
+            const list = STANDARD_PRESETS[state.activeCategory] || [];
+            const preset = list.find(p => p.id === presetId);
+            if (!preset) return;
+
+            state.activePresetId = presetId;
+            state.projectName = `${preset.title} - Cliente SGO`;
+            const cfg = preset.config;
+
+            state.width = cfg.width;
+            state.height = cfg.height;
+            state.depth = cfg.depth;
+            state.plinth = cfg.plinth;
+            state.drawersCount = cfg.drawersCount;
+            state.doorsCount = cfg.doorsCount || 0;
+            state.hasBackPanel = cfg.hasBackPanel;
+
+            document.getElementById('input-width').value = cfg.width / 10;
+            document.getElementById('num-width').value = cfg.width / 10;
+            document.getElementById('input-height').value = cfg.height / 10;
+            document.getElementById('num-height').value = cfg.height / 10;
+            document.getElementById('input-depth').value = cfg.depth / 10;
+            document.getElementById('num-depth').value = cfg.depth / 10;
+
+            document.getElementById('select-plinth').value = String(cfg.plinth);
+            document.getElementById('check-backpanel').checked = cfg.hasBackPanel;
+            if (document.getElementById('select-doors-count')) {
+                document.getElementById('select-doors-count').value = String(state.doorsCount);
+            }
+
+            setMelamineColor(cfg.colorKey);
+            setModuleType(cfg.moduleType, true);
+            renderPresetsList();
+            showToast(`Cargado: ${preset.title} (${preset.dims})`);
+        }
+
+        function syncDimension(dim, cmValue) {
+            let val = parseFloat(cmValue);
+            if (isNaN(val)) return;
+            val = Math.max(14, Math.min(260, val));
+
+            state.activePresetId = null;
+            renderPresetsList();
+
+            document.getElementById(`input-${dim}`).value = val;
+            document.getElementById(`num-${dim}`).value = val;
+            state[dim] = Math.round(val * 10);
+            calculateFurniture();
+        }
+
+        function setModuleType(type, keepCounts = false) {
+            state.moduleType = type;
+
+            document.querySelectorAll('.mod-btn').forEach(btn => {
+                btn.className = 'mod-btn flex flex-col items-center justify-center p-2 rounded-xl border border-slate-200 hover:bg-slate-50 text-slate-600 font-medium text-[11px] transition';
+            });
+            const activeBtn = document.getElementById(`btn-mod-${type}`);
+            if (activeBtn) {
+                activeBtn.className = 'mod-btn active flex flex-col items-center justify-center p-2 rounded-xl border-2 border-amber-500 bg-amber-50/70 text-amber-900 font-semibold text-[11px] transition';
+            }
+
+            const drawersControl = document.getElementById('drawers-control');
+            const drawersLabel = document.getElementById('drawers-label');
+            const inputDrawers = document.getElementById('input-drawers');
+            const doorsControl = document.getElementById('doors-control');
+            const slidesControl = document.getElementById('slides-control');
+            const backpanelControl = document.getElementById('backpanel-control');
+
+            if (type === 'cajonera') {
+                drawersControl.classList.remove('hidden');
+                doorsControl.classList.add('hidden');
+                slidesControl.classList.remove('hidden');
+                backpanelControl.classList.remove('hidden');
+                drawersLabel.textContent = 'Cantidad de Cajones';
+                inputDrawers.min = 1;
+                inputDrawers.max = 6;
+                if (!keepCounts && state.drawersCount < 1) state.drawersCount = 4;
+                inputDrawers.value = state.drawersCount;
+            } else if (type === 'bajomesada') {
+                drawersControl.classList.remove('hidden');
+                doorsControl.classList.add('hidden');
+                slidesControl.classList.remove('hidden');
+                backpanelControl.classList.remove('hidden');
+                drawersLabel.textContent = 'Cajones Superiores (c/ 2 puertas)';
+                inputDrawers.min = 0;
+                inputDrawers.max = 2;
+                if (!keepCounts && state.drawersCount > 2) state.drawersCount = 1;
+                inputDrawers.value = state.drawersCount;
+            } else if (type === 'puertas') {
+                drawersControl.classList.remove('hidden');
+                doorsControl.classList.remove('hidden');
+                slidesControl.classList.add('hidden');
+                backpanelControl.classList.remove('hidden');
+                drawersLabel.textContent = 'Estantes Interiores';
+                inputDrawers.min = 0;
+                inputDrawers.max = 6;
+                if (!keepCounts && state.drawersCount < 1) state.drawersCount = 2;
+                inputDrawers.value = state.drawersCount;
+            } else if (type === 'escritorio') {
+                drawersControl.classList.add('hidden');
+                doorsControl.classList.add('hidden');
+                slidesControl.classList.add('hidden');
+                backpanelControl.classList.add('hidden');
+            }
+
+            updateState();
+        }
+
+        function updateState() {
+            state.plinth = parseInt(document.getElementById('select-plinth').value, 10);
+            state.thickness = parseInt(document.getElementById('select-thickness').value, 10);
+            state.drawersCount = parseInt(document.getElementById('input-drawers').value, 10);
+            state.doorsCount = parseInt(document.getElementById('select-doors-count').value, 10);
+            state.slideType = document.getElementById('select-slide-type').value;
+            state.hasBackPanel = document.getElementById('check-backpanel').checked;
+            state.boardSize = document.getElementById('select-board-size').value;
+
+            const unitName = state.moduleType === 'puertas'
+                ? (state.drawersCount === 1 ? 'estante' : 'estantes')
+                : (state.drawersCount === 1 ? 'cajón' : 'cajones');
+            document.getElementById('val-drawers').textContent = `${state.drawersCount} ${unitName}`;
+
+            calculateFurniture();
+        }
+
+        function setMelamineColor(colorKey) {
+            state.colorKey = colorKey;
+            document.querySelectorAll('.swatch-btn').forEach(btn => {
+                btn.classList.remove('ring-2', 'ring-amber-500', 'ring-offset-2');
+            });
+            const selected = document.querySelector(`.swatch-btn[data-color="${colorKey}"]`);
+            if (selected) selected.classList.add('ring-2', 'ring-amber-500', 'ring-offset-2');
+
+            const info = MELAMINE_COLORS[colorKey];
+            document.getElementById('color-price-note').innerHTML = info.isWhite
+                ? `Tarifa aplicada: <strong>Melamina Blanca</strong> (${formatARS(prices.boardWhite)} / placa)`
+                : `Tarifa aplicada: <strong>Melamina Color/Madera (${info.name})</strong> (${formatARS(prices.boardColor)} / placa)`;
+
+            calculateFurniture();
+        }
+
+        function switchTab(tabName) {
+            document.querySelectorAll('.tab-content').forEach(el => el.classList.add('hidden'));
+            document.querySelectorAll('.tab-btn').forEach(btn => {
+                btn.className = 'tab-btn flex-1 min-w-[130px] py-3.5 px-4 text-xs sm:text-sm font-medium text-slate-600 hover:text-slate-900 flex items-center justify-center gap-2 transition';
+            });
+
+            document.getElementById(`tab-content-${tabName}`).classList.remove('hidden');
+            document.getElementById(`tab-btn-${tabName}`).className = 'tab-btn flex-1 min-w-[130px] py-3.5 px-4 text-xs sm:text-sm font-bold text-amber-700 border-b-2 border-amber-500 bg-white flex items-center justify-center gap-2 transition';
+        }
+
+        function populatePriceInputs() {
+            document.getElementById('price-board-white').value = prices.boardWhite;
+            document.getElementById('price-board-color').value = prices.boardColor;
+            document.getElementById('price-board-mdf3').value = prices.boardMdf3;
+            document.getElementById('price-edge-meter').value = prices.edgeMeter;
+            document.getElementById('price-slide-standard').value = prices.slideStandard;
+            document.getElementById('price-slide-premium').value = prices.slidePremium;
+            document.getElementById('price-hinge-unit').value = prices.hingeUnit;
+            document.getElementById('price-cut-service').value = prices.cutService;
+            document.getElementById('price-hardware-kit').value = prices.hardwareKit;
+            document.getElementById('price-margin-pct').value = prices.marginPct;
+        }
+
+        function saveCustomPrices() {
+            prices.boardWhite = Math.max(0, parseFloat(document.getElementById('price-board-white').value) || 0);
+            prices.boardColor = Math.max(0, parseFloat(document.getElementById('price-board-color').value) || 0);
+            prices.boardMdf3 = Math.max(0, parseFloat(document.getElementById('price-board-mdf3').value) || 0);
+            prices.edgeMeter = Math.max(0, parseFloat(document.getElementById('price-edge-meter').value) || 0);
+            prices.slideStandard = Math.max(0, parseFloat(document.getElementById('price-slide-standard').value) || 0);
+            prices.slidePremium = Math.max(0, parseFloat(document.getElementById('price-slide-premium').value) || 0);
+            prices.hingeUnit = Math.max(0, parseFloat(document.getElementById('price-hinge-unit').value) || 0);
+            prices.cutService = Math.max(0, parseFloat(document.getElementById('price-cut-service').value) || 0);
+            prices.hardwareKit = Math.max(0, parseFloat(document.getElementById('price-hardware-kit').value) || 0);
+            prices.marginPct = Math.max(0, parseFloat(document.getElementById('price-margin-pct').value) || 0);
+
+            try {
+                localStorage.setItem('melamina_sgo_prices_v2', JSON.stringify(prices));
+            } catch (e) {}
+
+            setMelamineColor(state.colorKey);
+            showToast('Precios actualizados y guardados');
+        }
+
+        function resetDefaultPrices() {
+            prices = { ...DEFAULT_PRICES };
+            populatePriceInputs();
+            saveCustomPrices();
+            showToast('Precios de referencia restaurados');
+        }
+
+        function copyTextToClipboard(text) {
+            const textarea = document.createElement('textarea');
+            textarea.value = text;
+            textarea.style.position = 'fixed';
+            textarea.style.opacity = '0';
+            document.body.appendChild(textarea);
+            textarea.select();
+            try {
+                document.execCommand('copy');
+                return true;
+            } catch (err) {
+                return false;
+            } finally {
+                document.body.removeChild(textarea);
+            }
+        }
+
+        function copyWhatsAppOrder() {
+            const c = currentCalculation;
+            const colorName = MELAMINE_COLORS[state.colorKey].name;
+            let text = `*PEDIDO DE CORTES Y HERRAJES - MELAMINA*\n`;
+            text += `Proyecto: ${state.projectName}\n`;
+            text += `Mueble: ${state.moduleType.toUpperCase()} (${state.width/10}x${state.height/10}x${state.depth/10} cm)\n`;
+            text += `Color: ${colorName} (${state.thickness} mm)\n\n`;
+            text += `*MATERIALES NECESARIOS:*\n`;
+            text += `- ${c.totalBoards} Placa(s) Melamina ${state.thickness}mm (${c.boardL}x${c.boardW}mm)\n`;
+            if (c.mdfBoards > 0) text += `- ${c.mdfBoards} Placa(s) Fondo MDF 3mm\n`;
+            text += `- ${c.edgeMeters} metros Tapacanto PVC al tono\n`;
+            if (c.slidesCount > 0) text += `- ${c.slidesCount} pares Correderas Telescópicas de ${c.slideLength/10} cm\n`;
+            if (c.hingesCount > 0) text += `- ${c.hingesCount} Bisagras Cazoleta 35mm\n`;
+            text += `\n*LISTA DE CORTES (en mm):*\n`;
+            c.pieces.forEach(p => {
+                text += `• ${p.qty}x ${p.name}: ${p.length} x ${p.width} mm (${p.material})\n`;
+            });
+            text += `\nPresupuesto estimado SGO: ${formatARS(c.totalMaterialCost)}`;
+
+            if (copyTextToClipboard(text)) {
+                showToast('Pedido listo para pegar en WhatsApp');
+            }
+        }
+
+        function copyCutListCSV() {
+            let text = `Pieza\tCantidad\tLargo(mm)\tAncho(mm)\tMaterial\n`;
+            currentCalculation.pieces.forEach(p => {
+                text += `${p.name}\t${p.qty}\t${p.length}\t${p.width}\t${p.material}\n`;
+            });
+            if (copyTextToClipboard(text)) {
+                showToast('Tabla de cortes copiada al portapapeles');
+            }
+        }
+
+        function showToast(msg) {
+            const toast = document.getElementById('toast');
+            document.getElementById('toast-message').textContent = msg;
+            toast.classList.remove('translate-y-24', 'opacity-0');
+            setTimeout(() => {
+                toast.classList.add('translate-y-24', 'opacity-0');
+            }, 3000);
+        }
+
+        // ==========================================
+        // 5. MOTOR 3D INTERACTIVO (THREE.JS)
+        // ==========================================
+        let scene, camera, renderer, controls, furnitureGroup;
+        let animatedDrawers = [];
+
+        function init3D() {
+            const container = document.getElementById('canvas-container');
+            scene = new THREE.Scene();
+
+            camera = new THREE.PerspectiveCamera(42, container.clientWidth / container.clientHeight, 0.1, 100);
+            camera.position.set(1.45, 1.15, 1.85);
+
+            renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+            renderer.setSize(container.clientWidth, container.clientHeight);
+            renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+            renderer.shadowMap.enabled = true;
+            renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+            container.appendChild(renderer.domElement);
+
+            const ambientLight = new THREE.AmbientLight(0xffffff, 0.68);
+            scene.add(ambientLight);
+
+            const dirLight = new THREE.DirectionalLight(0xffffff, 0.65);
+            dirLight.position.set(2.5, 4, 3);
+            dirLight.castShadow = true;
+            dirLight.shadow.mapSize.width = 1024;
+            dirLight.shadow.mapSize.height = 1024;
+            scene.add(dirLight);
+
+            const fillLight = new THREE.DirectionalLight(0xfffbeb, 0.25);
+            fillLight.position.set(-2, 1.5, -2);
+            scene.add(fillLight);
+
+            const gridHelper = new THREE.GridHelper(4, 20, 0xcbd5e1, 0xe2e8f0);
+            scene.add(gridHelper);
+
+            controls = new THREE.OrbitControls(camera, renderer.domElement);
+            controls.enableDamping = true;
+            controls.dampingFactor = 0.07;
+            controls.target.set(0, 0.45, 0);
+            controls.minDistance = 0.6;
+            controls.maxDistance = 5;
+
+            furnitureGroup = new THREE.Group();
+            scene.add(furnitureGroup);
+
+            window.addEventListener('resize', onWindowResize);
+            animate();
+        }
+
+        function onWindowResize() {
+            const container = document.getElementById('canvas-container');
+            if (!container || !renderer || !camera) return;
+            camera.aspect = container.clientWidth / container.clientHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(container.clientWidth, container.clientHeight);
+        }
+
+        function resetCamera() {
+            camera.position.set(1.45, 1.15, 1.85);
+            controls.target.set(0, (state.height / 1000) / 2, 0);
+            controls.update();
+        }
+
+        function toggleDrawersAnimation() {
+            state.drawersOpen = !state.drawersOpen;
+            const btnText = document.getElementById('btn-toggle-drawers-text');
+            btnText.textContent = state.drawersOpen ? 'Cerrar Cajones / Puertas' : 'Abrir Cajones / Puertas';
+        }
+
+        function createBoardMesh(wMm, hMm, dMm, xMm, yMm, zMm, mat, edgeMat) {
+            const scale = 0.001;
+            const geo = new THREE.BoxGeometry(wMm * scale, hMm * scale, dMm * scale);
+            const mesh = new THREE.Mesh(geo, mat);
+            mesh.position.set(xMm * scale, yMm * scale, zMm * scale);
+            mesh.castShadow = true;
+            mesh.receiveShadow = true;
+
+            const edges = new THREE.EdgesGeometry(geo);
+            const line = new THREE.LineSegments(edges, edgeMat);
+            mesh.add(line);
+
+            return mesh;
+        }
+
+        function rebuild3DFurniture() {
+            if (!furnitureGroup) return;
+
+            while (furnitureGroup.children.length > 0) {
+                furnitureGroup.remove(furnitureGroup.children[0]);
+            }
+            animatedDrawers = [];
+
+            const colorInfo = MELAMINE_COLORS[state.colorKey];
+            const boardMat = new THREE.MeshStandardMaterial({
+                color: colorInfo.hex,
+                roughness: colorInfo.isWhite ? 0.45 : 0.65,
+                metalness: 0.05
+            });
+            const mdfMat = new THREE.MeshStandardMaterial({
+                color: 0xe2e8f0,
+                roughness: 0.8
+            });
+            const metalSlideMat = new THREE.MeshStandardMaterial({
+                color: 0x94a3b8,
+                roughness: 0.25,
+                metalness: 0.85
+            });
+            const handleMat = new THREE.MeshStandardMaterial({
+                color: 0x334155,
+                roughness: 0.3,
+                metalness: 0.8
+            });
+            const edgeLineMat = new THREE.LineBasicMaterial({
+                color: state.colorKey === 'negro' ? 0x475569 : 0x64748b,
+                transparent: true,
+                opacity: 0.35
+            });
+
+            const W = state.width;
+            const H = state.height;
+            const D = state.depth;
+            const T = state.thickness;
+            const Z = state.moduleType === 'escritorio' ? 0 : state.plinth;
+            const bodyH = H - Z;
+            const innerW = W - 2 * T;
+            const hasFronts = (
+                state.moduleType === 'cajonera' ||
+                state.moduleType === 'bajomesada' ||
+                (state.moduleType === 'puertas' && state.doorsCount > 0)
+            );
+            const bodyD = hasFronts ? (D - T) : D;
+            const bodyCenterZ = hasFronts ? (-T / 2) : 0;
+
+            if (state.moduleType === 'escritorio') {
+                furnitureGroup.add(createBoardMesh(W, T, D, 0, H - T / 2, 0, boardMat, edgeLineMat));
+                const legH = H - T;
+                const legD = D - 20;
+                furnitureGroup.add(createBoardMesh(T, legH, legD, -W / 2 + T / 2, legH / 2, 0, boardMat, edgeLineMat));
+                furnitureGroup.add(createBoardMesh(T, legH, legD, W / 2 - T / 2, legH / 2, 0, boardMat, edgeLineMat));
+                const apronH = Math.min(320, Math.round(legH * 0.45));
+                furnitureGroup.add(createBoardMesh(innerW, apronH, T, 0, H - T - apronH / 2, -legD / 2 + T / 2 + 20, boardMat, edgeLineMat));
+
+                controls.target.set(0, (H / 1000) * 0.5, 0);
+                return;
+            }
+
+            const sideY = Z + bodyH / 2;
+            furnitureGroup.add(createBoardMesh(T, bodyH, bodyD, -W / 2 + T / 2, sideY, bodyCenterZ, boardMat, edgeLineMat));
+            furnitureGroup.add(createBoardMesh(T, bodyH, bodyD, W / 2 - T / 2, sideY, bodyCenterZ, boardMat, edgeLineMat));
+
+            furnitureGroup.add(createBoardMesh(innerW, T, bodyD, 0, Z + T / 2, bodyCenterZ, boardMat, edgeLineMat));
+            furnitureGroup.add(createBoardMesh(innerW, T, bodyD, 0, H - T / 2, bodyCenterZ, boardMat, edgeLineMat));
+
+            if (Z > 0) {
+                furnitureGroup.add(createBoardMesh(innerW, Z, T, 0, Z / 2, bodyCenterZ + bodyD / 2 - T / 2, boardMat, edgeLineMat));
+                furnitureGroup.add(createBoardMesh(innerW, Z, T, 0, Z / 2, bodyCenterZ - bodyD / 2 + T / 2, boardMat, edgeLineMat));
+            }
+
+            if (state.hasBackPanel) {
+                furnitureGroup.add(createBoardMesh(W - 4, bodyH - 4, 3, 0, sideY, bodyCenterZ - bodyD / 2 - 1.5, mdfMat, edgeLineMat));
+            }
+
+            const slideLen = currentCalculation.slideLength;
+
+            if (state.moduleType === 'cajonera' || state.moduleType === 'bajomesada') {
+                const count = state.moduleType === 'cajonera' ? state.drawersCount : Math.min(state.drawersCount, 2);
+                const gap = 3;
+                const totalAvailableH = state.moduleType === 'cajonera' ? bodyH : (count * 155);
+                const frontH = (totalAvailableH - (count + 1) * gap) / count;
+                const frontW = W - 2 * gap;
+
+                const drawerOuterW = innerW - 25.4;
+                const drawerInnerW = drawerOuterW - 2 * T;
+                const drawerSideH = Math.max(70, Math.min(frontH - 35, 180));
+
+                for (let i = 0; i < count; i++) {
+                    const topY = H - gap - i * (frontH + gap);
+                    const centerY = topY - frontH / 2;
+
+                    const drawerGroup = new THREE.Group();
+
+                    const frontZ = bodyCenterZ + bodyD / 2 + T / 2;
+                    drawerGroup.add(createBoardMesh(frontW, frontH, T, 0, centerY, frontZ, boardMat, edgeLineMat));
+                    drawerGroup.add(createBoardMesh(Math.min(160, frontW * 0.4), 12, 18, 0, topY - 18, frontZ + T / 2 + 8, handleMat, edgeLineMat));
+
+                    const boxCenterZ = bodyCenterZ + bodyD / 2 - slideLen / 2;
+                    const boxCenterY = centerY - 5;
+
+                    drawerGroup.add(createBoardMesh(T, drawerSideH, slideLen, -drawerOuterW / 2 + T / 2, boxCenterY, boxCenterZ, boardMat, edgeLineMat));
+                    drawerGroup.add(createBoardMesh(T, drawerSideH, slideLen, drawerOuterW / 2 - T / 2, boxCenterY, boxCenterZ, boardMat, edgeLineMat));
+
+                    drawerGroup.add(createBoardMesh(drawerInnerW, drawerSideH, T, 0, boxCenterY, boxCenterZ + slideLen / 2 - T / 2, boardMat, edgeLineMat));
+                    drawerGroup.add(createBoardMesh(drawerInnerW, drawerSideH, T, 0, boxCenterY, boxCenterZ - slideLen / 2 + T / 2, boardMat, edgeLineMat));
+
+                    drawerGroup.add(createBoardMesh(drawerOuterW - 4, 3, slideLen - 4, 0, boxCenterY - drawerSideH / 2 - 1.5, boxCenterZ, mdfMat, edgeLineMat));
+
+                    furnitureGroup.add(createBoardMesh(12.7, 45, slideLen, -innerW / 2 + 6.35, boxCenterY, boxCenterZ, metalSlideMat, edgeLineMat));
+                    furnitureGroup.add(createBoardMesh(12.7, 45, slideLen, innerW / 2 - 6.35, boxCenterY, boxCenterZ, metalSlideMat, edgeLineMat));
+
+                    furnitureGroup.add(drawerGroup);
+                    animatedDrawers.push({
+                        group: drawerGroup,
+                        maxSlideMm: slideLen * (0.75 - i * 0.08)
+                    });
+                }
+
+                if (state.moduleType === 'bajomesada') {
+                    const doorsZoneH = bodyH - totalAvailableH - gap;
+                    const doorW = (W - 3 * gap) / 2;
+                    const doorCenterY = Z + gap + doorsZoneH / 2;
+                    const doorZ = bodyCenterZ + bodyD / 2 + T / 2;
+
+                    const leftPivot = new THREE.Group();
+                    leftPivot.position.set((-W / 2 + gap) * 0.001, doorCenterY * 0.001, doorZ * 0.001);
+                    const leftDoorMesh = createBoardMesh(doorW, doorsZoneH, T, doorW / 2, 0, 0, boardMat, edgeLineMat);
+                    const leftHandle = createBoardMesh(12, 120, 18, doorW - 22, doorsZoneH * 0.25, T / 2 + 8, handleMat, edgeLineMat);
+                    leftPivot.add(leftDoorMesh, leftHandle);
+                    furnitureGroup.add(leftPivot);
+                    animatedDrawers.push({ pivot: leftPivot, targetRotY: -Math.PI * 0.42 });
+
+                    const rightPivot = new THREE.Group();
+                    rightPivot.position.set((W / 2 - gap) * 0.001, doorCenterY * 0.001, doorZ * 0.001);
+                    const rightDoorMesh = createBoardMesh(doorW, doorsZoneH, T, -doorW / 2, 0, 0, boardMat, edgeLineMat);
+                    const rightHandle = createBoardMesh(12, 120, 18, -doorW + 22, doorsZoneH * 0.25, T / 2 + 8, handleMat, edgeLineMat);
+                    rightPivot.add(rightDoorMesh, rightHandle);
+                    furnitureGroup.add(rightPivot);
+                    animatedDrawers.push({ pivot: rightPivot, targetRotY: Math.PI * 0.42 });
+
+                    furnitureGroup.add(createBoardMesh(innerW - 2, T, bodyD - 30, 0, doorCenterY, bodyCenterZ - 10, boardMat, edgeLineMat));
+                }
+
+            } else if (state.moduleType === 'puertas') {
+                const count = state.drawersCount;
+                const freeH = bodyH - 2 * T;
+                const step = freeH / (count + 1);
+                for (let i = 1; i <= count; i++) {
+                    const shelfY = Z + T + i * step;
+                    furnitureGroup.add(createBoardMesh(innerW - 2, T, state.doorsCount > 0 ? (bodyD - 25) : (bodyD - 5), 0, shelfY, bodyCenterZ - (state.doorsCount > 0 ? 10 : 0), boardMat, edgeLineMat));
+                }
+
+                if (state.doorsCount > 0) {
+                    const gap = 3;
+                    const doorH = bodyH - 2 * gap;
+                    const doorCenterY = Z + bodyH / 2;
+                    const doorZ = bodyCenterZ + bodyD / 2 + T / 2;
+
+                    if (state.doorsCount === 1) {
+                        const doorW = W - 2 * gap;
+                        const leftPivot = new THREE.Group();
+                        leftPivot.position.set((-W / 2 + gap) * 0.001, doorCenterY * 0.001, doorZ * 0.001);
+                        const doorMesh = createBoardMesh(doorW, doorH, T, doorW / 2, 0, 0, boardMat, edgeLineMat);
+                        const handle = createBoardMesh(12, 110, 18, doorW - 22, 0, T / 2 + 8, handleMat, edgeLineMat);
+                        leftPivot.add(doorMesh, handle);
+                        furnitureGroup.add(leftPivot);
+                        animatedDrawers.push({ pivot: leftPivot, targetRotY: -Math.PI * 0.45 });
+                    } else {
+                        const doorW = (W - 3 * gap) / 2;
+                        const leftPivot = new THREE.Group();
+                        leftPivot.position.set((-W / 2 + gap) * 0.001, doorCenterY * 0.001, doorZ * 0.001);
+                        const leftDoor = createBoardMesh(doorW, doorH, T, doorW / 2, 0, 0, boardMat, edgeLineMat);
+                        const leftHandle = createBoardMesh(12, 110, 18, doorW - 22, 0, T / 2 + 8, handleMat, edgeLineMat);
+                        leftPivot.add(leftDoor, leftHandle);
+                        furnitureGroup.add(leftPivot);
+                        animatedDrawers.push({ pivot: leftPivot, targetRotY: -Math.PI * 0.45 });
+
+                        const rightPivot = new THREE.Group();
+                        rightPivot.position.set((W / 2 - gap) * 0.001, doorCenterY * 0.001, doorZ * 0.001);
+                        const rightDoor = createBoardMesh(doorW, doorH, T, -doorW / 2, 0, 0, boardMat, edgeLineMat);
+                        const rightHandle = createBoardMesh(12, 110, 18, -doorW + 22, 0, T / 2 + 8, handleMat, edgeLineMat);
+                        rightPivot.add(rightDoor, rightHandle);
+                        furnitureGroup.add(rightPivot);
+                        animatedDrawers.push({ pivot: rightPivot, targetRotY: Math.PI * 0.45 });
+                    }
+                }
+            }
+
+            controls.target.set(0, (H / 1000) * 0.5, 0);
+        }
+
+        function animate() {
+            requestAnimationFrame(animate);
+
+            const targetProgress = state.drawersOpen ? 1 : 0;
+            state.drawerOpenProgress += (targetProgress - state.drawerOpenProgress) * 0.1;
+
+            animatedDrawers.forEach(item => {
+                if (item.group) {
+                    item.group.position.z = (item.maxSlideMm * 0.001) * state.drawerOpenProgress;
+                }
+                if (item.pivot) {
+                    item.pivot.rotation.y = item.targetRotY * state.drawerOpenProgress;
+                }
+            });
+
+            controls.update();
+            renderer.render(scene, camera);
+        }
+
+        // ==========================================
+        // 6. INICIALIZACIÓN AL CARGAR LA PÁGINA
+        // ==========================================
+        window.onload = function () {
+            lucide.createIcons();
+            populatePriceInputs();
+            renderPresetsList();
+            init3D();
+            calculateFurniture();
+        };
+    </script>
+</body>
+</html>
